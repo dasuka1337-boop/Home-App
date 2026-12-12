@@ -256,7 +256,8 @@ else food=mem().map(m=>{const x=mealOf(t,m.id);return`<div class="lfm">${av(m.id
 return`<a class="ltile lfood" href="#essen"><span class="lic">${ic('meal')}</span><span class="grow"><small>Heute essen</small>${food}</span><span class="lgo">›</span></a>
 <div class="lgrid">${MORE.map(id=>{const x=modules.find(y=>y.id===id),c=TILE[id]();return`<a class="ltile${c[0]&&(id==='pflanzen'||id==='wartung')?' warn':''}" href="#${id}"><span class="lic">${ic(x.icon)}</span><b>${x.title}</b><span class="lnum">${c[0]}<small> ${c[1]}</small></span></a>`}).join('')}</div>`};
 /* ---- Übersicht-Kacheln (ein-/ausblendbar, pro Gerät) ---- */
-const card=(t,link,lt,html)=>`<section class="card"><div class="hd"><h3>${t}</h3>${link?`<a href="#${link}">${lt}</a>`:''}</div>${html}</section>`;
+const CGO={'Stromverbrauch':'steuerung','Luftqualität':'steuerung'};
+const card=(t,link,lt,html)=>{const g=link||CGO[t]||'';return`<section class="card${g?' go':''}"${g?` data-go="${g}"`:''}><div class="hd"><h3>${t}</h3>${g?`<a href="#${g}">${lt||'Öffnen'} ›</a>`:''}</div>${html}</section>`};
 const co2c=v=>v<800?['gut','ok']:v<1200?['mittel','d']:['lüften!','bad'];
 const WIDGETS=[
 {id:'termine',t:'Nächste Termine',r:()=>{const e3=evs().slice(0,3);return card('Nächste Termine','termine','Alle',e3.length?e3.map(e=>`<div class="it"><div class="grow"><b>${esc(e.title)}</b><div class="mut">${dayLbl(e.date)}${e.time?', '+esc(e.time)+' Uhr':''}</div></div></div>`).join(''):empty('Keine anstehenden Termine'))}},
@@ -396,6 +397,7 @@ const theme=()=>{S.theme==='auto'?document.documentElement.removeAttribute('data
 document.addEventListener('click',e=>{
 if(e.target.closest('#sb a')){close();return}
 if(e.target.closest('nav a'))hap('select');
+{const g=e.target.closest('section.card[data-go]');if(g&&!e.target.closest('[data-a],a,input,button,select,label')){hap('select');location.hash='#'+g.dataset.go;return}}
 const el=e.target.closest('[data-a]');if(el&&A[el.dataset.a]){if(!el.disabled)hap(HK[el.dataset.a]||'light');A[el.dataset.a](el)}});
 document.addEventListener('submit',e=>{
 e.preventDefault();const f=e.target,k=f.dataset.form;if(!F[k])return;hap('success');

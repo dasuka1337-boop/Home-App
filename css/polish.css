@@ -213,3 +213,5 @@ background:linear-gradient(150deg,#3a7050 0%,#2a5239 45%,#1f3d2b 100%);margin-bo
 .pchips .chip.no .av{opacity:.5}
 .pchips .chip[data-a=atog]{padding:0 12px}
 .chip[disabled]{opacity:.6}
+.card.go{cursor:pointer;transition:transform .18s var(--spring),border-bottom-width .1s}
+.card.go:active{transform:translateY(2px) scale(.99)}
