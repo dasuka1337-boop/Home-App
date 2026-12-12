@@ -167,7 +167,7 @@ const WIDGETS = [
           ? mt
               .map(
                 m =>
-                  `<div class="it"><div class="grow">${esc(m.title)}</div><span class="badge d">${lbl(left(m)).replace('seit ', '')}</span></div>`,
+                  `<div class="it"><div class="grow">${esc(m.title)}</div><span class="badge d">${left(m) < 0 ? -left(m) + (left(m) == -1 ? ' Tag' : ' Tage') + ' überfällig' : 'heute fällig'}</span></div>`,
               )
               .join('')
           : empty('Nichts fällig'),
@@ -199,13 +199,20 @@ const layout = () => {
   try {
     l = JSON.parse(localStorage.getItem(LAYOUT));
   } catch (e) {}
-  l = l && Array.isArray(l.order) ? l : { order: [], hidden: [] };
+  l = l && Array.isArray(l.order) ? l : { order: [], hidden: [], v: 2 };
   const ids = WIDGETS.map(w => w.id);
   l.order = l.order.filter(i => ids.includes(i));
   ids.forEach((i, k) => {
     if (!l.order.includes(i)) l.order.splice(Math.min(k, l.order.length), 0, i);
   });
   l.hidden = l.hidden || [];
+  l.th = l.th || []; // ausgeblendete Kacheln oben (Kachel-Menü)
+  // 1.7: „Aufgaben & Einkauf“ zeigt dasselbe wie die Kacheln oben – einmalig ausblenden (wieder einschaltbar)
+  if (!l.v) {
+    if (!l.hidden.includes('zahlen')) l.hidden.push('zahlen');
+    l.v = 2;
+    setLayout(l);
+  }
   return l;
 };
 const setLayout = l => {
@@ -217,7 +224,12 @@ const dashSheet = () => {
   const l = layout();
   openSheet(
     'Übersicht anpassen',
-    `<p class="mut">Gilt nur für dieses Gerät – so kann z. B. das Home-Assistant-Tablet anders aussehen als dein Handy.</p>` +
+    `<p class="mut">Gilt nur für dieses Gerät – so kann z. B. das Home-Assistant-Tablet anders aussehen als dein Handy.</p><div class="day">Kacheln oben</div>` +
+      MORE.map(id => {
+        const x = modules.find(m => m.id === id);
+        return `<div class="it"><span class="grow"><b>${x.title}</b></span>${sw(!l.th.includes(id), 'ttog', id, x.title + ' anzeigen')}</div>`;
+      }).join('') +
+      `<p class="mut" style="margin-top:6px">Ausgeblendete Kacheln findest du in den Einstellungen.</p><div class="day">Bereiche darunter</div>` +
       l.order
         .map((id, i) => {
           const w = WIDGETS.find(x => x.id === id);
@@ -234,8 +246,9 @@ const loadSens = () =>
     .then(() => homeApi.sensors && homeApi.sensors())
     .then(r => {
       if (r) {
+        const ch = JSON.stringify(r) !== JSON.stringify(SENS);
         SENS = r;
-        if (cur === 'uebersicht' && $('#sh').hidden) render();
+        if (ch && cur === 'uebersicht' && $('#sh').hidden) softRender();
       }
     })
     .catch(() => {});
@@ -258,5 +271,5 @@ const taskStats = () => {
   const wkc = cnt(h => wk(h.date) === w),
     moc = cnt(h => h.date.slice(0, 7) === m),
     mx = Math.max(1, ...wkc.map(x => x.c));
-  return `<section class="card"><div class="hd"><h3>Diese Woche erledigt</h3></div>${wkc.map((x, i) => `<div class="srow"><b>${esc(x.n)}</b><div class="sbar"><i style="width:${(x.c / mx) * 100}%"></i></div><span class="snum">${x.c}</span></div>`).join('')}<div class="mut" style="margin-top:8px">Im Monat: ${moc.map(x => esc(x.n) + ' ' + x.c).join(' · ')}</div></section>`;
+  return `<section class="card"><div class="hd"><h3>Diese Woche erledigt</h3></div>${wkc.map(x => `<div class="srow"><b>${esc(x.n)}</b><div class="sbar"><i style="width:${(x.c / mx) * 100}%"></i></div><span class="snum">${x.c}</span></div>`).join('')}<div class="mut" style="margin-top:8px">Im Monat: ${moc.map(x => esc(x.n) + ' ' + x.c).join(' · ')}</div></section>`;
 };

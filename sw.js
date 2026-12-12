@@ -1,5 +1,5 @@
 /* Offline-Cache für die App-Hülle. Bei Änderungen VERSION erhöhen. */
-const VERSION = 'forest-1.6.1';
+const VERSION = 'forest-1.7.0';
 const SHELL = [
   './',
   'index.html',
@@ -13,12 +13,14 @@ const SHELL = [
   'js/push.js',
   'js/recipes.js',
   'js/app/core.js',
+  'js/app/mengen.js',
   'js/app/essen.js',
   'js/app/state.js',
   'js/app/pages.js',
   'js/app/dashboard.js',
   'js/app/ui.js',
   'js/app/actions.js',
+  'js/app/zwei.js',
   'js/app/main.js',
   'manifest.webmanifest',
   'icons/icon.svg',
@@ -47,14 +49,19 @@ self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
   // cache: 'no-cache' = am Server nachfragen statt den 10-Minuten-Browsercache von GitHub Pages zu nutzen
+  // Seitenaufrufe (auch mit ?haushalt=CODE) landen als index.html im Cache – so bleibt kein Code darin liegen
+  const nav = e.request.mode === 'navigate',
+    key = nav ? 'index.html' : e.request;
   e.respondWith(
     fetch(e.request, { cache: 'no-cache' })
       .then((r) => {
-        const copy = r.clone();
-        caches.open(VERSION).then((c) => c.put(e.request, copy));
+        if (r.ok && r.type === 'basic') {
+          const copy = r.clone();
+          caches.open(VERSION).then((c) => c.put(key, copy));
+        }
         return r;
       })
-      .catch(() => caches.match(e.request).then((r) => r || caches.match('index.html'))),
+      .catch(() => caches.match(key).then((r) => r || caches.match('index.html'))),
   );
 });
 

@@ -136,6 +136,19 @@ document.addEventListener('change', e => {
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !$('#sh').hidden) close();
 });
+/* Neuzeichnen von aussen (Sync, Sensoren): nicht mitten in einen Tipp oder eine Eingabe hinein –
+   sonst geht der Tipp verloren oder die Tastatur schliesst sich. Dann kurz später nachholen. */
+let lastTouch = 0;
+['touchstart', 'touchmove', 'pointerdown'].forEach(t =>
+  document.addEventListener(t, () => (lastTouch = Date.now()), { passive: true, capture: true }),
+);
+const softRender = () => {
+  clearTimeout(softRender.t);
+  const ae = document.activeElement,
+    typing = ae && ae !== document.body && ae.closest('#app') && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
+  if (Date.now() - lastTouch < 1200 || typing) softRender.t = setTimeout(softRender, 900);
+  else render();
+};
 window.addEventListener('hashchange', go);
 theme();
 go();
@@ -144,7 +157,7 @@ Promise.resolve()
   .then(() => homeApi.scenes && homeApi.scenes())
   .then(r => {
     SCN = r || [];
-    if (cur === 'uebersicht' || cur === 'steuerung') render();
+    if (cur === 'uebersicht' || cur === 'steuerung') softRender();
   })
   .catch(() => {});
 loadSens();
@@ -206,12 +219,23 @@ if (window.HomeSync) {
       save();
       render();
     }
+    // nach „Anderem Haushalt beitreten“: Erinnerungen beim neuen Haushalt wieder einschalten
+    let mv = null;
+    try {
+      mv = localStorage.getItem('forestHome.pushMove');
+      localStorage.removeItem('forestHome.pushMove');
+    } catch (e) {}
+    if (mv && window.HomePush)
+      HomePush.enable(me(), true).then(
+        () => toast('Erinnerungen sind auch im neuen Haushalt an'),
+        () => {},
+      );
   });
   HomeSync.start(
     () => {
       if (!S.lists.some(l => l.id === S.cur) && S.lists[0]) S.cur = S.lists[0].id;
       store();
-      render();
+      softRender();
     },
     () => S,
   );
@@ -268,3 +292,9 @@ document.addEventListener('focusin', e => {
   if (document.body.classList.contains('kbd') && e.target.matches('main .srch')) setTimeout(() => toTop(e.target), 60);
 });
 document.addEventListener('focusout', () => setTimeout(kbd, 50));
+document.addEventListener(
+  'scroll',
+  e => e.target.classList && e.target.classList.contains('chips') && fadeRow(e.target),
+  { capture: true, passive: true },
+);
+addEventListener('resize', fadeRows);

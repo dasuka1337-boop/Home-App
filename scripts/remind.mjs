@@ -40,14 +40,25 @@ const wk = s => {
   d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
   return iso(d);
 };
-const next = (d, r) => {
-  const x = D(d);
-  if (r === 'w') x.setUTCDate(x.getUTCDate() + 7);
-  else if (r === '2w') x.setUTCDate(x.getUTCDate() + 14);
-  else if (r === 'm') x.setUTCMonth(x.getUTCMonth() + 1);
-  else if (r === 'y') x.setUTCFullYear(x.getUTCFullYear() + 1);
-  return iso(x);
+// n Monate weiter, am Monatsende begrenzt (wie in der App: 31.1. → 28./29.2.)
+const addMon = (s, n) => {
+  const [y, m, d] = s.split('-').map(Number),
+    t = new Date(Date.UTC(y, m - 1 + n, 1)),
+    last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate();
+  t.setUTCDate(Math.min(d, last));
+  return iso(t);
 };
+// k-tes Vorkommen eines Serientermins, immer vom Startdatum aus gerechnet
+const occ = (d, r, k) =>
+  r === 'w'
+    ? addD(d, 7 * k)
+    : r === '2w'
+      ? addD(d, 14 * k)
+      : r === 'm'
+        ? addMon(d, k)
+        : r === 'y'
+          ? addMon(d, 12 * k)
+          : d;
 const validTz = z => {
   try {
     new Intl.DateTimeFormat('en', { timeZone: z });
@@ -114,26 +125,34 @@ function dueFor(tz) {
   const left = o => diff(TODAY, addD(o.last, o.days));
   const isDone = t =>
     t.freq === 'd' ? t.done === TODAY : t.freq === 'w' ? !!t.done && wk(t.done) === wk(TODAY) : !!t.done;
-  const occursToday = e => {
-    if (!e.rep) return e.date === TODAY;
-    let d = e.date,
-      g = 0;
-    while (d < TODAY && g++ < 3000) d = next(d, e.rep);
-    return d === TODAY;
+  const occursOn = (e, day) => {
+    if (!e.rep) return e.date === day;
+    let k = 0,
+      d = e.date;
+    while (d < day && k < 3000) d = occ(e.date, e.rep, ++k);
+    return d === day;
   };
+  const occursToday = e => occursOn(e, TODAY);
+  const TOMORROW = addD(TODAY, 1);
   const msgs = []; // { key, member|null, title, body, url, tag }
   const hm = t => {
     const [h, m] = (t || '').split(':').map(Number);
     return isNaN(h) ? null : h * 60 + (m || 0);
   };
 
-  // 1) Termine: 60 Minuten vorher
+  // 1) Termine: 60 Minuten vorher (für Termine kurz nach Mitternacht schon am Vorabend)
   for (const e of S.events) {
     const t = hm(e.time);
-    if (t == null || !occursToday(e)) continue;
-    if (MIN >= t - 60 && MIN < t)
+    if (t == null) continue;
+    const day =
+      MIN >= t - 60 && MIN < t && occursToday(e)
+        ? TODAY
+        : t < 60 && MIN >= t + 1380 && occursOn(e, TOMORROW)
+          ? TOMORROW
+          : '';
+    if (day)
       msgs.push({
-        key: `ev-${e.id}-${TODAY}`,
+        key: `ev-${e.id}-${day}`,
         member: null,
         title: `Um ${e.time} Uhr: ${e.title}`,
         body: e.note || 'Termin in Kürze',
@@ -192,6 +211,8 @@ for (const tz of [...new Set(subs.map(tzOf))]) {
   todoN += todo.length;
   for (const m of todo) {
     const targets = subs.filter(s => tzOf(s) === tz && (!m.member || !s.member || s.member === m.member));
+    let ok = false,
+      retry = false;
     for (const s of targets) {
       const payload = JSON.stringify({ title: m.title, body: m.body, url: m.url, tag: m.tag });
       if (DRY) {
@@ -201,12 +222,14 @@ for (const tz of [...new Set(subs.map(tzOf))]) {
       try {
         await webpush.sendNotification(s.sub, payload, { TTL: 3600 });
         console.log('gesendet:', s.name || s.id, '→', m.title);
+        ok = true;
       } catch (e) {
         console.log('Fehler', s.name || s.id, e.statusCode || e.message);
         if (e.statusCode === 404 || e.statusCode === 410) gone.push(s.id);
+        else retry = true; // vorübergehender Fehler: beim nächsten Lauf (15 Min.) nochmals versuchen
       }
     }
-    log[m.key] = r.today;
+    if (ok || !retry) log[m.key] = r.today;
   }
 }
 if (!TODAY) TODAY = iso(NOW);

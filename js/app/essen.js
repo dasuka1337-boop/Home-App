@@ -28,6 +28,7 @@ const RSEED = (window.RECIPES || []).map(r => ({
   steps: r[7] || [],
   region: r[8] || 'int',
   season: r[9] || [],
+  serv: (window.RECIPE_SERV || {})[r[0]] || 2,
 }));
 const SEAS = { fr: '🌱 Frühling', so: '☀️ Sommer', he: '🍂 Herbst', wi: '❄️ Winter' };
 const curSeason = () => {
@@ -110,7 +111,12 @@ const okFor = (r, ids) =>
   });
 const rec = id => (S.recipes || []).find(r => r.id === id);
 const away = (d, m) => (S.away || []).some(a => a.date === d && a.m === m);
-const mealOf = (d, w) => (S.meals || []).find(x => x.date === d && x.who === w);
+const rawMeal = (d, w) => (S.meals || []).find(x => x.date === d && x.who === w);
+/* geplantes Essen – eines, dessen Rezept inzwischen gelöscht wurde, gilt als „noch offen“ */
+const mealOf = (d, w) => {
+  const x = rawMeal(d, w);
+  return x && (rec(x.r) || x.t) ? x : undefined;
+};
 const present = d =>
   mem()
     .filter(m => !away(d, m.id))
@@ -165,7 +171,7 @@ const essPlan = () => {
   const need = shopNeed(days);
   return `<div class="wnav"><button class="ib" data-a="ewk" data-v="-1" aria-label="Vorige Woche">‹</button><b>${EWEEK === 0 ? 'Diese Woche' : EWEEK === 1 ? 'Nächste Woche' : 'KW ' + kw}</b><span class="mut">KW ${kw}</span><button class="ib" data-a="ewk" data-v="1" aria-label="Nächste Woche">›</button></div><button class="btn p w auto" data-a="auto">✨ Woche automatisch planen</button>
 <section class="card">${rows}</section>
-<section class="card"><div class="hd"><h3>Gesund-Bilanz</h3><span class="mut">${rs.length} Rezepte geplant</span></div>
+<section class="card"><div class="hd"><h3>Gesund-Bilanz</h3><span class="mut">${rs.length} ${rs.length == 1 ? 'Rezept' : 'Rezepte'} geplant</span></div>
 <div class="hrow"><div class="hring" style="--p:${avg}"><b>${rs.length ? avg : '–'}</b></div><div class="grow mut">${
     !rs.length
       ? 'Plane Rezepte, dann siehst du hier, wie ausgewogen eure Woche ist.'
@@ -182,34 +188,48 @@ const essPlan = () => {
                 .join(' oder '),
             ) +
             '?'
-  }<br>🥦 ${veg}× vegetarisch</div></div></section>
+  }${rs.length ? `<br>🥦 ${veg}× vegetarisch` : ''}</div></div></section>
 ${need.length ? `<button class="btn p w" data-a="eshop">${ic('cart')}${need.length} Zutaten auf die Einkaufsliste</button>` : rs.length ? `<p class="mut" style="text-align:center">✓ Alle Zutaten der Woche stehen auf der Einkaufsliste</p>` : ''}`;
 };
 const splitIng = s => {
-  const m = String(s).match(/^([\d.,/½¼]+\s*(?:g|kg|ml|l|L|EL|TL|Dose[n]?|Stk|Pck|Bund)?)\s+(.+)$/);
-  return m ? { q: m[1], n: m[2] } : { q: '', n: String(s) };
+  const p = parseIng(s); // mengen.js
+  return p.v === null ? { q: '', n: String(s) } : { q: p.q, n: p.n };
 };
+/* Einkauf für geplante Essen: Mengen auf die Zahl der Esser umgerechnet (zusammen = alle Anwesenden,
+   getrennt = 1 Portion), gleiche Zutaten mit gleicher Einheit zusammengezählt. */
+const mealPeople = x => (x.who === 'all' ? Math.max(1, present(x.date).length) : 1);
 const shopNeed = days => {
   const open = S.items.filter(i => !i.done).map(i => i.text.toLowerCase()),
-    seen = new Set(),
+    acc = new Map(),
     out = [];
   mealsIn(days).forEach(x => {
     const r = rec(x.r);
-    if (r && x.date >= today())
-      (r.ing || []).forEach(s => {
-        const g = splitIng(s),
-          k = g.n.toLowerCase();
-        if (!seen.has(k) && !open.includes(k)) {
-          seen.add(k);
-          out.push({ ...g, r: r.name });
-        }
-      });
+    if (!r || x.date < today()) return;
+    const f = mealPeople(x) / servOf(r);
+    (r.ing || []).forEach(s => {
+      const p = parseIng(s),
+        k = p.n.toLowerCase();
+      if (open.includes(k)) return;
+      const e = acc.get(k + '|' + p.u);
+      if (e) {
+        e.v = e.v === null || p.v === null ? null : e.v + p.v * f;
+        if (!e.rs.includes(r.name)) e.rs.push(r.name);
+      } else {
+        const n = { n: p.n, u: p.u, v: p.v === null ? null : p.v * f, q0: p.q, rs: [r.name] };
+        acc.set(k + '|' + p.u, n);
+        out.push(n);
+      }
+    });
   });
-  return out;
+  return out.map(e =>
+    Object.assign(
+      e.v === null ? { n: e.n, q: e.q0 } : splitIng(agreeAll(fmtShop(e.v, e.u) + ' ' + e.n, Math.ceil(e.v - 0.05) > 1)),
+      { r: e.rs.join(', ') },
+    ),
+  );
 };
 const essRez = () => {
-  const L = (S.recipes || [])
-    .filter(
+  const base = (S.recipes || []).filter(
       r =>
         (RFOR === 'all'
           ? okFor(
@@ -219,7 +239,6 @@ const essRez = () => {
           : RFOR === 'any'
             ? true
             : okFor(r, [RFOR])) &&
-        (!RREG || r.region === RREG) &&
         (!RFIL ||
           (RFIL === 'fit'
             ? r.health >= 80
@@ -230,8 +249,10 @@ const essRez = () => {
                 : RFIL === 'saison'
                   ? (r.season || []).includes(curSeason())
                   : r.tags.includes(RFIL))),
-    )
-    .sort((a, b) => b.health - a.health);
+    ),
+    L = base
+      .filter(r => (!RREG || r.region === RREG) && (!RQ || r.name.toLowerCase().includes(RQ)))
+      .sort((a, b) => b.health - a.health);
   return `<div class="chips">${[['all', 'Für beide']]
     .concat(
       mem().map(m => [m.id, 'Für ' + m.name]),
@@ -259,11 +280,11 @@ const essRez = () => {
     .concat(REG)
     .map(
       c =>
-        `<button class="chip sm" aria-pressed="${RREG === c[0]}" data-a="rreg" data-id="${c[0]}">${c[1]} <span class="mut">${c[0] ? (S.recipes || []).filter(r => r.region === c[0]).length : (S.recipes || []).length}</span></button>`,
+        `<button class="chip sm" aria-pressed="${RREG === c[0]}" data-a="rreg" data-id="${c[0]}">${c[1]} <span class="mut">${c[0] ? base.filter(r => r.region === c[0]).length : base.length}</span></button>`,
     )
     .join('')}</div>
 <input class="srch" id="rsearch" type="search" placeholder="Rezept suchen …" value="${esc(RQ)}" autocomplete="off">
-<p class="mut" id="rcount" style="margin:-4px 0 8px">${L.length} Rezepte</p><div id="rlist">${
+<p class="mut" id="rcount" style="margin:-4px 0 8px">${L.length ? L.length + (L.length === 1 ? ' Rezept' : ' Rezepte') : 'Keine Treffer – anderes Stichwort oder Filter versuchen'}</p><div id="rlist">${
     L.map(
       r =>
         `<button class="card rcard" data-a="ropen" data-id="${r.id}" data-n="${esc(r.name.toLowerCase())}"><span class="remo">${esc(r.emoji || '🍽')}</span><span class="grow"><b>${esc(r.name)}</b><span class="rmeta">${hBadge(r.health)}<span class="mut">⏱ ${r.mins} Min</span><span>${r.tags.map(tagE).join(' ')}</span>${seasE(r) ? `<span class="tg">${seasE(r)}</span>` : ''}${mem()
@@ -277,7 +298,7 @@ const essRez = () => {
             .map(m => esc(m.name))
             .join(', ') || 'niemandem'
         }</span></span></button>`,
-    ).join('') || `<section class="card">${empty('Keine passenden Rezepte')}</section>`
+    ).join('') || `<section class="card">${empty('Keine passenden Rezepte', 'meal')}</section>`
   }</div>`;
 };
 const essPref = () =>
@@ -451,7 +472,7 @@ const stepSheet = () => {
   openSheet(
     `${dayLbl(x.d)}`,
     `<div class="row" style="gap:8px;margin-bottom:6px"><span class="grow">${who2}</span><span class="mut">${AI + 1} von ${AQ.length}</span></div><div class="sbar" style="margin-bottom:14px"><i style="width:${(AI / AQ.length) * 100}%"></i></div>
-${C.map(r => `<button class="card rcard" data-a="apk" data-r="${r.id}"><span class="remo">${esc(r.emoji)}</span><span class="grow"><b>${esc(r.name)}</b><span class="rmeta">${hBadge(r.health)}<span class="mut">⏱ ${r.mins} Min</span><span>${r.tags.map(tagE).join(' ')}</span></span><span class="mut rfit">${esc(regL(r.region))}</span></span></button>`).join('') || empty('Keine passenden Rezepte')}
+${C.map(r => `<button class="card rcard" data-a="apk" data-r="${r.id}"><span class="remo">${esc(r.emoji)}</span><span class="grow"><b>${esc(r.name)}</b><span class="rmeta">${hBadge(r.health)}<span class="mut">⏱ ${r.mins} Min</span><span>${r.tags.map(tagE).join(' ')}</span></span><span class="mut rfit">${esc(regL(r.region))}</span></span></button>`).join('') || empty('Keine passenden Rezepte', 'meal')}
 <div class="row" style="gap:8px"><button class="btn grow" data-a="arer">🔀 Andere</button><button class="btn grow" data-a="askp">Überspringen</button></div><button class="btn w ghost" style="margin-top:8px" data-a="aend">Fertig</button>`,
     1,
   );
@@ -459,7 +480,7 @@ ${C.map(r => `<button class="card rcard" data-a="apk" data-r="${r.id}"><span cla
 
 const setMeal = (d, w, o) => {
   S.meals = S.meals || [];
-  let x = mealOf(d, w);
+  let x = rawMeal(d, w);
   if (!o) {
     if (x) S.meals = S.meals.filter(y => y !== x);
     return;
@@ -470,15 +491,45 @@ const setMeal = (d, w, o) => {
   }
   Object.assign(x, { r: '', t: '' }, o);
 };
-const recSheet = id => {
+/* Kochansicht: Portionen wählen, Zutaten (und Mengen in den Schritten) werden umgerechnet */
+let RSV = { id: '', n: 2 };
+const SCALE_RE = /(\d+(?:[.,]\d+)?)\s?(kg|g|ml|dl|l|EL|TL)\b/g;
+const ingHtml = r => {
+  const f = RSV.n / servOf(r);
+  return (r.ing || [])
+    .map(s => {
+      const g = splitIng(scaleIng(s, f));
+      return `<li><span>${esc(g.n)}</span><span class="mut">${esc(g.q)}</span></li>`;
+    })
+    .join('');
+};
+const stepHtml = (r, done = []) => {
+  const f = RSV.n / servOf(r),
+    sc = x =>
+      Math.abs(f - 1) < 0.001
+        ? esc(x)
+        : esc(x).replace(SCALE_RE, (m, v, u) => `<b class="scq">${fmtQ(parseFloat(v.replace(',', '.')) * f, u)}</b>`);
+  return r.steps
+    .map(
+      (x, i) =>
+        `<li data-a="step" role="button" tabindex="0"${done.includes(i) ? ' class="done"' : ''}><span class="sn">${i + 1}</span><span>${sc(x)}</span></li>`,
+    )
+    .join('');
+};
+const rsvNote = r =>
+  RSV.n === servOf(r)
+    ? 'Mengen wie im Rezept'
+    : `Umgerechnet von ${servOf(r)} ${servOf(r) === 1 ? 'Portion' : 'Portionen'}`;
+const recSheet = (id, people) => {
   const r = rec(id);
   if (!r) return;
+  RSV = { id: r.id, n: Math.min(24, Math.max(1, people || mem().length || 2)) };
   openSheet(
     `${r.emoji} ${r.name}`,
     `<div class="rmeta" style="margin-bottom:10px">${hBadge(r.health)}<span class="mut">⏱ ${r.mins} Min</span>${r.tags.map(t => `<span class="tg">${tagE(t)} ${(TAGS.find(x => x[0] === t) || [])[1] || t}</span>`).join('')}</div>
-<div class="rate">${me() ? `<button class="chip grow${rateOf(r, me().id) > 0 ? ' on' : ''}" data-a="rate" data-id="${r.id}" data-v="1">❤️ Lieblingsgericht</button><button class="chip grow${rateOf(r, me().id) < 0 ? ' bad' : ''}" data-a="rate" data-id="${r.id}" data-v="-1">👎 Mag ich nicht</button>` : ''}</div>${mem()
+<div class="rate">${me() ? `<button class="chip grow${rateOf(r, me().id) > 0 ? ' on' : ''}" data-a="rate" data-id="${r.id}" data-v="1">❤️ Favorit</button><button class="chip grow${rateOf(r, me().id) < 0 ? ' bad' : ''}" data-a="rate" data-id="${r.id}" data-v="-1">👎 Mag ich nicht</button>` : ''}</div>${mem()
       .filter(m => rateOf(r, m.id) && (!me() || m.id !== me().id))
-      .map(m => `<p class="mut">${esc(m.name)}: ${rateOf(r, m.id) > 0 ? '❤️ Lieblingsgericht' : '👎 mag es nicht'}</p>`)
+      .map(m => `<p class="mut">${esc(m.name)}: ${rateOf(r, m.id) > 0 ? '❤️ Favorit' : '👎 mag es nicht'}</p>`)
       .join(
         '',
       )}<p class="mut">${esc(regL(r.region))} · ${(r.season || []).length ? 'Saison: ' + r.season.map(k => SEAS[k]).join(', ') : 'ganzjährig'}</p><p class="mut">Passt für: ${
@@ -487,14 +538,7 @@ const recSheet = id => {
         .map(m => esc(m.name))
         .join(', ') || 'niemanden'
     }</p>
-<div class="day">Zutaten</div><ul class="ing">${(r.ing || [])
-      .map(s => {
-        const g = splitIng(s);
-        return `<li><span>${esc(g.n)}</span><span class="mut">${esc(g.q)}</span></li>`;
-      })
-      .join(
-        '',
-      )}</ul>${(r.steps || []).length ? `<div class="day">Zubereitung</div><ol class="steps">${r.steps.map((x, i) => `<li data-a="step" role="button" tabindex="0"><span class="sn">${i + 1}</span><span>${esc(x)}</span></li>`).join('')}</ol><p class="mut" style="font-size:13px">Tipp: Schritt antippen, um ihn abzuhaken.</p>` : ''}
+<div class="day">Zutaten</div><div class="psv"><span class="grow"><b>Portionen</b><small class="mut" id="rsvo">${rsvNote(r)}</small></span><span class="step"><button class="ib" data-a="rsv" data-v="-1" aria-label="Weniger Portionen">${ic('minus')}</button><b id="rsvn">${RSV.n}</b><button class="ib" data-a="rsv" data-v="1" aria-label="Mehr Portionen">${ic('plus')}</button></span></div><ul class="ing" id="ringl">${ingHtml(r)}</ul>${(r.steps || []).length ? `<div class="day">Zubereitung</div><ol class="steps" id="rsteps">${stepHtml(r)}</ol><p class="mut" style="font-size:13px">Tipp: Schritt antippen, um ihn abzuhaken.</p>` : ''}
 <div class="row" style="gap:8px;margin-top:12px"><button class="btn p grow" data-a="rtoday" data-id="${r.id}">Heute kochen</button><button class="btn grow" data-a="rshop" data-id="${r.id}">${ic('cart')}Einkaufen</button></div>
 <div class="row" style="gap:8px;margin-top:10px"><button class="btn grow" data-a="redit" data-id="${r.id}">✏️ Rezept anpassen</button><button class="btn ghost" data-a="rdel" data-id="${r.id}">Löschen</button></div>`,
     1,
@@ -543,7 +587,8 @@ const recForm = id => {
       : HOPT.concat([[+v.health, 'Gesund-Wert ' + v.health]]).sort((a, b) => b[0] - a[0]);
   openSheet(
     r ? 'Rezept anpassen' : 'Rezept hinzufügen',
-    `<form data-form="recipe" autocomplete="off">${r ? `<input type="hidden" name="id" value="${esc(r.id)}">` : ''}
+    `<details class="imp"><summary>📋 Rezept aus Text erkennen</summary><p class="mut">Rezept von einer Webseite, aus WhatsApp oder den Notizen kopieren und hier einfügen. Die App erkennt Name, Portionen, Zeit, Zutaten und Schritte – danach kannst du alles prüfen und korrigieren.</p><textarea id="impt" rows="6" placeholder="Rezepttext hier einfügen …"></textarea><div class="row" style="gap:8px;margin-top:8px">${navigator.clipboard && navigator.clipboard.readText ? '<button type="button" class="btn grow" data-a="rclip">📋 Einfügen</button>' : ''}<button type="button" class="btn p grow" data-a="rimp">✨ Erkennen</button></div></details>
+<form data-form="recipe" autocomplete="off">${r ? `<input type="hidden" name="id" value="${esc(r.id)}">` : ''}
 <label class="fld">Name<input name="name" type="text" value="${esc(v.name)}" required maxlength="80" autocomplete="off"></label>
 <label class="fld">Symbol (Emoji)<input name="emoji" type="text" value="${esc(v.emoji || '')}" maxlength="8" autocomplete="off"></label>
 <div class="fld">Fleisch & Fisch <span class="fh">nichts gewählt = vegetarisch</span><div class="chips wrap">${TAGS.filter(
@@ -554,20 +599,21 @@ const recForm = id => {
 <div class="fld">Weitere Merkmale<div class="chips wrap">${TAGS.filter(t => !MEAT.includes(t[0]) && t[0] !== 'veggie')
       .map(t => ck('tag_' + t[0], v.tags.includes(t[0]), t[2] + ' ' + t[1]))
       .join('')}</div></div>
-<div class="row" style="gap:10px;align-items:flex-start"><label class="fld grow">Zeit (Minuten)<input name="mins" type="number" min="1" max="600" inputmode="numeric" value="${+v.mins || 30}" required></label><label class="fld grow">Wie gesund?<select name="health">${hs.map(h => `<option value="${h[0]}"${h[0] === +v.health ? ' selected' : ''}>${h[1]}</option>`).join('')}</select></label></div>
+<div class="row" style="gap:10px;align-items:flex-start"><label class="fld grow">Portionen<input name="serv" type="number" min="1" max="24" inputmode="numeric" value="${r ? servOf(r) : mem().length || 2}" required></label><label class="fld grow">Zeit (Minuten)<input name="mins" type="number" min="1" max="600" inputmode="numeric" value="${+v.mins || 30}" required></label></div>
+<label class="fld">Wie gesund?<select name="health">${hs.map(h => `<option value="${h[0]}"${h[0] === +v.health ? ' selected' : ''}>${h[1]}</option>`).join('')}</select></label>
 <label class="fld">Region<select name="region">${REG.map(x => `<option value="${x[0]}"${x[0] === v.region ? ' selected' : ''}>${x[1]}</option>`).join('')}</select></label>
 <div class="fld">Saison <span class="fh">nichts gewählt = ganzjährig</span><div class="chips wrap">${Object.keys(SEAS)
       .map(k => ck('sea_' + k, (v.season || []).includes(k), SEAS[k]))
       .join('')}</div></div>
-<label class="fld">Zutaten <span class="fh">eine pro Zeile, z. B. 200 g Reis</span><textarea name="ing" rows="${Math.min(12, Math.max(4, ing.length + 1))}" maxlength="3000">${esc(ing.join('\n'))}</textarea></label>
+<label class="fld">Zutaten <span class="fh">für die Portionen oben · eine pro Zeile oder mit Komma getrennt</span><textarea name="ing" rows="${Math.min(12, Math.max(4, ing.length + 1))}" maxlength="3000">${esc(ing.join('\n'))}</textarea></label>
 <label class="fld">Zubereitung <span class="fh">ein Schritt pro Zeile</span><textarea name="steps" rows="${Math.min(14, Math.max(4, steps.length * 2 + 1))}" maxlength="6000">${esc(steps.join('\n'))}</textarea></label>
 <button class="btn p w" type="submit">${r ? 'Speichern' : 'Hinzufügen'}</button></form>`,
     !!r,
   );
 };
 /* Startseite „Heute essen“: fragen, ob man das geplante Rezept kochen oder planen will */
-const fopt = (a, id, e, t, sub, p) =>
-  `<button class="fopt${p ? ' p' : ''}" data-a="${a}" data-id="${id}"><span class="fe">${e}</span><span class="grow"><b>${t}</b><small>${sub}</small></span><span class="lgo">›</span></button>`;
+const fopt = (a, id, e, t, sub, p, x = '') =>
+  `<button class="fopt${p ? ' p' : ''}" data-a="${a}" data-id="${id}"${x}><span class="fe">${e}</span><span class="grow"><b>${t}</b><small>${sub}</small></span><span class="lgo">›</span></button>`;
 const foodSheet = () => {
   const d = today(),
     mine = me() && me().id,
@@ -584,16 +630,16 @@ const foodSheet = () => {
     cook = list
       .filter(([x]) => rec(x.r) && !seen.has(x.r) && seen.add(x.r))
       .map(([x, f]) => {
-        const r = rec(x.r);
+        const r = rec(x.r),
+          n = mealPeople(x);
         return fopt(
           'ropen',
           r.id,
           esc(r.emoji || '🍳'),
           'Kochen: ' + esc(r.name),
-          [f, `⏱ ${r.mins} Min`, (r.steps || []).length ? r.steps.length + ' Schritte' : '']
-            .filter(Boolean)
-            .join(' · '),
+          [f, n === 1 ? '1 Portion' : n + ' Portionen', `⏱ ${r.mins} Min`].filter(Boolean).join(' · '),
           1,
+          ` data-p="${n}"`,
         );
       }),
     edit = [...seen].map(id =>
@@ -648,13 +694,99 @@ const EA = {
     render();
   },
   ropen(el) {
-    recSheet(el.dataset.id);
+    recSheet(el.dataset.id, +el.dataset.p || 0);
+  },
+  rsv(el) {
+    const r = rec(RSV.id);
+    if (!r) return;
+    const n = Math.min(24, Math.max(1, RSV.n + +el.dataset.v));
+    if (n === RSV.n) return;
+    RSV.n = n;
+    $('#rsvn').textContent = n;
+    $('#rsvo').textContent = rsvNote(r);
+    $('#ringl').innerHTML = ingHtml(r);
+    const st = $('#rsteps');
+    if (st)
+      st.innerHTML = stepHtml(
+        r,
+        [...st.children].map((li, i) => (li.classList.contains('done') ? i : -1)),
+      );
+  },
+  rimp() {
+    const t = $('#impt'),
+      f = $('#sb form[data-form="recipe"]'),
+      txt = t ? t.value.trim() : '';
+    if (!f) return;
+    if (!txt) {
+      toast('Erst den Rezepttext einfügen');
+      if (t) t.focus();
+      return;
+    }
+    const p = parseRecipeText(txt),
+      el = f.elements,
+      set = (n, v) => {
+        if (!el[n] || v === '' || v === 0 || v === undefined) return;
+        el[n].value = v;
+        el[n].classList.remove('flash');
+        void el[n].offsetWidth;
+        el[n].classList.add('flash');
+      };
+    set('name', p.name);
+    set('serv', p.serv);
+    set('mins', p.mins);
+    if (p.ing.length) {
+      set('ing', p.ing.join('\n'));
+      el.ing.rows = Math.min(12, Math.max(4, p.ing.length + 1));
+    }
+    if (p.steps.length) {
+      set('steps', p.steps.join('\n'));
+      el.steps.rows = Math.min(14, Math.max(4, p.steps.length * 2 + 1));
+    }
+    TAGS.forEach(g => {
+      const c = el['tag_' + g[0]];
+      if (c) c.checked = p.tags.includes(g[0]);
+    });
+    if (!el.emoji.value.trim() || el.emoji.value.trim() === '🍽') {
+      const e = { huhn: '🍗', rind: '🥩', schwein: '🥓', speck: '🥓', lamm: '🍖', fisch: '🐟', meer: '🦐' },
+        m = p.tags.find(g => e[g]);
+      el.emoji.value = m
+        ? e[m]
+        : /suppe/i.test(p.name)
+          ? '🍲'
+          : /salat/i.test(p.name)
+            ? '🥗'
+            : /pasta|spaghetti|nudel/i.test(p.name)
+              ? '🍝'
+              : '🍽';
+    }
+    const d = $('#sb details.imp');
+    if (d) d.open = false;
+    const pn = $('#sh .pn');
+    if (pn) pn.scrollTo({ top: 0, behavior: 'smooth' });
+    toast(
+      p.ing.length || p.steps.length
+        ? `Erkannt: ${p.ing.length} Zutaten, ${p.steps.length} Schritte – bitte kurz prüfen`
+        : 'Nichts erkannt – Zutaten und Schritte bitte von Hand eintragen',
+    );
+  },
+  async rclip() {
+    try {
+      const t = await navigator.clipboard.readText();
+      if (!t || !t.trim()) return toast('Die Zwischenablage ist leer');
+      $('#impt').value = t;
+      A.rimp();
+    } catch (e) {
+      toast('Lange ins Feld tippen und „Einfügen“ wählen');
+      const t = $('#impt');
+      if (t) t.focus();
+    }
   },
   mpick(el) {
     mealSheet(el.dataset.d, el.dataset.w);
   },
   mset(el) {
     const { d, w, r } = el.dataset;
+    if (!rec(r)) return close();
     setMeal(d, w, { r });
     save();
     close();
@@ -718,17 +850,21 @@ const EA = {
     render();
   },
   eshop() {
+    if (!S.lists.length) return toast('Erst eine Einkaufsliste anlegen');
     const n = addIngs(shopNeed(weekDays()));
     save();
     render();
-    toast(n + ' Zutaten auf „' + S.lists[0].name + '“');
+    toast(n + (n === 1 ? ' Zutat' : ' Zutaten') + ' auf „' + S.lists[0].name + '“');
   },
   rshop(el) {
-    const r = rec(el.dataset.id),
-      open = S.items.filter(i => !i.done).map(i => i.text.toLowerCase());
+    const r = rec(el.dataset.id);
+    if (!r) return;
+    if (!S.lists.length) return toast('Erst eine Einkaufsliste anlegen');
+    const open = S.items.filter(i => !i.done).map(i => i.text.toLowerCase()),
+      f = RSV.id === r.id ? RSV.n / servOf(r) : 1;
     const n = addIngs(
-      (r.ing || []).map(splitIng).filter(g => !open.includes(g.n.toLowerCase())),
-      r.name,
+      (r.ing || []).map(s => splitIng(scaleIng(s, f, 1))).filter(g => !open.includes(g.n.toLowerCase())),
+      r.name + (Math.abs(f - 1) > 0.001 ? ` (${RSV.n} Port.)` : ''),
     );
     save();
     close();
@@ -755,13 +891,20 @@ const EA = {
     if (navigator.clipboard) navigator.clipboard.writeText(c).then(ok, () => prompt('Code kopieren:', c));
     else prompt('Code kopieren:', c);
   },
-  joindo() {
-    const v = $('#joinin').value;
-    if (v.includes(HomeSync.fullCode()) && HomeSync.fullCode()) {
-      toast('Das ist schon dein Haushalt');
-      return;
+  async joindo() {
+    const c = HomeSync.parseCode($('#joinin').value);
+    if (!c) return toast('Ungültiger Code – bitte den ganzen Link oder den 12-stelligen Code einfügen');
+    if (c === HomeSync.fullCode()) return toast('Das ist schon dein Haushalt');
+    // Erinnerungen ziehen mit um: beim alten Haushalt abmelden, nach dem Neustart beim neuen wieder an
+    if (window.HomePush && HomePush.enabled()) {
+      try {
+        localStorage.setItem('forestHome.pushMove', '1');
+      } catch (e) {}
+      try {
+        await HomePush.disable();
+      } catch (e) {}
     }
-    if (!HomeSync.join(v)) toast('Ungültiger Code');
+    HomeSync.join(c);
   },
   resync() {
     HomeSync.resync();
@@ -853,6 +996,7 @@ const EA = {
     close();
     del(() => {
       S.recipes = S.recipes.filter(r => r.id !== id);
+      S.meals = (S.meals || []).filter(m => m.r !== id);
       if (RSEED.some(b => b.id === id)) S.recDel = (S.recDel || []).concat(id);
     }, 'Rezept gelöscht');
   },

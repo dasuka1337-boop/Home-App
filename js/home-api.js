@@ -118,10 +118,7 @@
       async send(d, action, value) {
         const res = await fetch(base + '/devices/' + encodeURIComponent(d.id) + '/actions', {
           method: 'POST',
-          headers: Object.assign(
-            { 'Content-Type': 'application/json' },
-            cfg.token ? { Authorization: 'Bearer ' + cfg.token } : {},
-          ),
+          headers: hdr(),
           body: JSON.stringify({ action, value }),
         });
         if (!res.ok) return { ok: false, patch: {}, msg: 'Steuerung meldet Fehler ' + res.status };

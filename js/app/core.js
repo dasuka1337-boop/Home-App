@@ -20,12 +20,26 @@ const today = () => iso(new Date()),
     return iso(d);
   };
 const diff = (a, b) => Math.round((D(b) - D(a)) / 864e5);
+/* n Monate weiter, am Monatsende begrenzt (31.1. + 1 Monat = 28./29.2., nicht 3.3.) */
+const addMon = (s, n) => {
+  const [y, m, d] = s.split('-').map(Number),
+    t = new Date(y, m - 1 + n, 1),
+    last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
+  t.setDate(Math.min(d, last));
+  return iso(t);
+};
 const wk = s => {
   const d = D(s);
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
   return iso(d);
 };
 const fmt = (s, o) => D(s).toLocaleDateString('de-DE', o || { day: 'numeric', month: 'long' });
+// Kurzes „zuletzt“-Datum: heute / gestern / vorgestern / 8. Dez. (Jahr nur, wenn nicht dieses Jahr)
+const ago = s => {
+  const n = diff(s, today());
+  if (n >= 0 && n < 3) return ['heute', 'gestern', 'vorgestern'][n];
+  return fmt(s, { day: 'numeric', month: 'short', ...(s.slice(0, 4) !== today().slice(0, 4) && { year: 'numeric' }) });
+};
 const dayLbl = s => {
   const n = diff(today(), s);
   return n === 0 ? 'Heute' : n === 1 ? 'Morgen' : fmt(s, { weekday: 'long', day: 'numeric', month: 'long' });
@@ -61,5 +75,6 @@ const P = {
   back: 'M15 5l-7 7 7 7',
   drop: 'M12 3s6 7 6 11a6 6 0 01-12 0c0-4 6-11 6-11z',
   info: 'M12 8h.01M11 12h1v5h1M3 12a9 9 0 1018 0 9 9 0 10-18 0',
+  heart: 'M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.1a4.3 4.3 0 0 1 7.5 2.7C19.5 15.4 12 20 12 20z',
 };
 const ic = n => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
