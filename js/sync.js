@@ -1,14 +1,23 @@
 /* Gemeinsame Daten für mehrere Personen (z. B. Einkaufsliste für zwei).
    Speicher: Firebase Realtime Database über REST, ohne SDK.
    Ein Haushalt = zufälliger Code; wer den Einladungslink (?haushalt=CODE) öffnet, teilt die Daten.
-   Ohne sync.firebaseUrl in js/config.js bleibt alles nur lokal auf dem Gerät. */
+   Ohne sync.firebaseUrl in js/config.js bleibt alles nur lokal auf dem Gerät.
+
+   Robust (v2):
+   - Jeder Eintrag (Artikel, Termin, Aufgabe …) wird einzeln gespeichert: homes/CODE/v2/<sammlung>/<id>.
+     Gleichzeitige Änderungen an verschiedenen Einträgen gehen nicht mehr verloren.
+   - Pro Eintrag gewinnt die neueste Änderung (Zeitstempel _u). Gelöschtes bleibt als Grabstein (_d).
+   - Änderungen ohne Netz landen in einer Warteschlange (localStorage) und werden nachgeschickt. */
 window.HomeSync = (function () {
   const cfg = (window.HOME_CONFIG || {}).sync || {};
   const LOCAL_ONLY = ['cur', 'theme'];           // pro Gerät, wird nicht geteilt
+  const COLLS = ['lists', 'items', 'events', 'maint', 'plants', 'tasks', 'ideas', 'members', 'devices'];
+  const META = '_meta';                          // alles andere (z. B. Protokoll) als Ganzes
   const CODE_KEY = 'forestHome.household';
-  const me = Math.random().toString(36).slice(2);
-  let code = null, onRemote = null, getState = null, timer = null, es = null;
-  let status = 'aus', listeners = [];
+  const LS = k => 'forestHome.sync.' + k;
+  let code = null, onChange = null, getState = null, timer = null, es = null, retry = null;
+  let status = 'aus', listeners = [], ready = false;
+  let shadow = {}, pending = {};                 // shadow: zuletzt bekannter Inhalt je Schlüssel, pending: noch nicht gesendet
 
   try {
     const q = new URLSearchParams(location.search).get('haushalt');
@@ -20,52 +29,153 @@ window.HomeSync = (function () {
   } catch (e) {}
 
   const configured = () => !!cfg.firebaseUrl;
-  const url = () => cfg.firebaseUrl.replace(/\/$/, '') + '/homes/' + encodeURIComponent(code) + '/state.json';
+  const base = () => cfg.firebaseUrl.replace(/\/$/, '') + '/homes/' + encodeURIComponent(code);
+  const nPending = () => Object.keys(pending).length;
   const setStatus = s => { status = s; listeners.forEach(f => f(s)); };
-  const shared = S => { const o = {}; for (const k in S) if (!LOCAL_ONLY.includes(k)) o[k] = S[k]; return o; };
+  const load = (k, d) => { try { return JSON.parse(localStorage.getItem(LS(k) + '.' + code)) || d; } catch (e) { return d; } };
+  const persist = () => { try {
+    localStorage.setItem(LS('shadow') + '.' + code, JSON.stringify(shadow));
+    localStorage.setItem(LS('pending') + '.' + code, JSON.stringify(pending));
+    localStorage.setItem(LS('ready') + '.' + code, ready ? '1' : '');
+  } catch (e) {} };
+  const strip = o => { const c = Object.assign({}, o); delete c._u; return JSON.stringify(c); };
 
-  function newCode() {
-    const a = new Uint8Array(12); crypto.getRandomValues(a);
-    return Array.from(a, b => (b % 36).toString(36)).join('');
+  /* Alle geteilten Einträge des Zustands als {schlüssel: objekt} */
+  function entries(S) {
+    const out = {};
+    COLLS.forEach(c => (S[c] || []).forEach(e => { if (e && e.id) out[c + '/' + e.id] = e; }));
+    for (const k in S) if (!COLLS.includes(k) && !LOCAL_ONLY.includes(k)) out[META + '/' + k] = { v: S[k] };
+    return out;
   }
 
-  function push(S) {
-    if (!configured() || !code) return;
+  /* Lokale Änderungen erkennen, mit Zeitstempel versehen und vormerken */
+  function stamp(S) {
+    const now = Date.now(), cur = entries(S);
+    for (const k in cur) {
+      const c = strip(cur[k]);
+      if (shadow[k] !== c) {
+        shadow[k] = c;
+        const e = Object.assign({}, cur[k], { _u: now });
+        if (!k.startsWith(META)) cur[k]._u = now;
+        pending[k] = e;
+      }
+    }
+    for (const k in shadow) if (!(k in cur) && shadow[k] !== 'DEL') { shadow[k] = 'DEL'; pending[k] = { _d: 1, _u: now }; }
+    persist();
+  }
+
+  function flush() {
     clearTimeout(timer);
-    timer = setTimeout(() => {
-      // Als JSON-Text speichern: Firebase verwirft sonst leere Listen.
-      const body = JSON.stringify({ json: JSON.stringify(shared(S)), by: me, at: Date.now() });
-      fetch(url(), { method: 'PUT', body })
-        .then(r => setStatus(r.ok ? 'verbunden' : 'Fehler ' + r.status))
-        .catch(() => setStatus('offline'));
-    }, 400);
+    if (!configured() || !code || !ready || !nPending()) { if (ready) setStatus(es ? 'verbunden' : status); return; }
+    const sent = {}, body = {};
+    for (const k in pending) { sent[k] = pending[k]._u; body['v2/' + k] = JSON.stringify(pending[k]); }
+    fetch(base() + '.json', { method: 'PATCH', body: JSON.stringify(body) })
+      .then(r => {
+        if (!r.ok) throw new Error(r.status);
+        for (const k in sent) if (pending[k] && pending[k]._u === sent[k]) delete pending[k];
+        persist(); setStatus('verbunden');
+      })
+      .catch(() => { setStatus('offline – ' + nPending() + ' Änderung(en) warten'); clearTimeout(retry); retry = setTimeout(flush, 15000); });
+  }
+
+  /* Einen Eintrag aus dem Netz übernehmen (neueste Änderung gewinnt) */
+  function applyOne(S, k, raw) {
+    if (raw == null) return false;
+    let r; try { r = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { return false; }
+    const p = pending[k];
+    if (p && p._u >= (r._u || 0)) return false;                    // eigene, neuere Änderung wartet noch
+    if (p) delete pending[k];
+    const [c, id] = [k.slice(0, k.indexOf('/')), k.slice(k.indexOf('/') + 1)];
+    if (c === META) {
+      if (r._d) return false;
+      const nv = JSON.stringify({ v: r.v }); if (shadow[k] === nv) return false;
+      shadow[k] = nv; S[id] = r.v; return true;
+    }
+    if (!COLLS.includes(c)) return false;
+    const arr = S[c] = S[c] || [], i = arr.findIndex(e => e.id === id);
+    if (r._d) { shadow[k] = 'DEL'; if (i < 0) return false; arr.splice(i, 1); return true; }
+    const e = Object.assign({}, r); const nv = strip(e);
+    if (shadow[k] === nv && i >= 0) return false;
+    shadow[k] = nv;
+    if (i >= 0) arr[i] = e; else arr.push(e);
+    return true;
+  }
+
+  /* Firebase-Ereignis (put/patch) in einzelne Schlüssel zerlegen */
+  function pairs(path, data) {
+    const segs = path.split('/').filter(Boolean), out = [];
+    const walk = (segs, d) => {
+      if (segs.length >= 2) { out.push([segs[0] + '/' + segs.slice(1).join('/'), d]); return; }
+      if (!d || typeof d !== 'object') return;
+      for (const k in d) walk(segs.concat(k.split('/').filter(Boolean)), d[k]);
+    };
+    walk(segs, data);
+    return out;
+  }
+
+  async function firstSync(tree) {
+    const S = getState();
+    if (tree) {                                                    // Haushalt hat schon Daten: diese übernehmen
+      const keep = {}; for (const k in pending) keep[k] = pending[k];
+      COLLS.forEach(c => { S[c] = []; });
+      shadow = {}; pending = {};
+      pairs('/', tree).forEach(([k, v]) => applyOne(S, k, v));
+      for (const k in keep) pending[k] = keep[k];
+    } else {                                                       // noch leer: alte Version (v1) übernehmen, sonst lokale Daten
+      try {
+        const old = await fetch(base() + '/state.json').then(r => r.json());
+        if (old && old.json) Object.assign(S, JSON.parse(old.json));
+      } catch (e) {}
+      shadow = {};
+    }
+    ready = true;
+    stamp(S); onChange(); flush();
   }
 
   function listen() {
     if (es) es.close();
-    es = new EventSource(url());
-    es.addEventListener('put', e => {
-      setStatus('verbunden');
+    setStatus('verbinde …');
+    es = new EventSource(base() + '/v2.json');
+    let first = !ready;
+    es.addEventListener('put', e => handle(e, 'put'));
+    es.addEventListener('patch', e => handle(e, 'patch'));
+    function handle(e, kind) {
       let m; try { m = JSON.parse(e.data); } catch (x) { return; }
-      if (m.path !== '/') return;
-      if (!m.data || !m.data.json) { push(getState()); return; }   // Haushalt neu: lokale Daten hochladen
-      if (m.data.by === me) return;                                  // eigenes Echo
-      try { onRemote(JSON.parse(m.data.json)); } catch (x) {}
-    });
-    es.onerror = () => setStatus('offline');
+      if (first && kind === 'put' && m.path === '/') { first = false; firstSync(m.data); return; }
+      const S = getState(); let changed = false;
+      pairs(m.path, m.data).forEach(([k, v]) => { if (applyOne(S, k, v)) changed = true; });
+      persist();
+      if (changed) onChange();
+      if (!nPending()) setStatus('verbunden'); else flush();
+    }
+    es.onopen = () => { if (ready) flush(); };
+    es.onerror = () => setStatus(nPending() ? 'offline – ' + nPending() + ' Änderung(en) warten' : 'offline');
   }
 
   return {
     configured, code: () => code, status: () => status,
     onStatus(f) { listeners.push(f); },
-    push,
-    /* start(onRemote(data), getState()) – einmal beim App-Start aufrufen */
+    /* nach jeder lokalen Änderung aufrufen */
+    push(S) {
+      if (!configured() || !code) return;
+      if (ready) stamp(S);
+      clearTimeout(timer); timer = setTimeout(flush, 300);
+    },
+    /* start(onChange(), getState()) – einmal beim App-Start; onChange: Zustand wurde aus dem Netz geändert */
     start(cb, get) {
-      onRemote = cb; getState = get;
+      onChange = cb; getState = get;
       if (!configured()) return;
-      if (!code) { code = newCode(); try { localStorage.setItem(CODE_KEY, code); } catch (e) {} }
-      setStatus('verbinde …');
+      if (!code) {
+        const a = new Uint8Array(12); crypto.getRandomValues(a);
+        code = Array.from(a, b => (b % 36).toString(36)).join('');
+        try { localStorage.setItem(CODE_KEY, code); } catch (e) {}
+      }
+      shadow = load('shadow', {}); pending = load('pending', {});
+      try { ready = localStorage.getItem(LS('ready') + '.' + code) === '1'; } catch (e) {}
+      if (ready) stamp(getState());                               // Änderungen seit dem letzten Start vormerken
       listen();
+      window.addEventListener('online', () => { listen(); });
+      document.addEventListener('visibilitychange', () => { if (!document.hidden && es && es.readyState === 2) listen(); });
     },
     inviteLink() { return code ? location.origin + location.pathname + '?haushalt=' + code : ''; }
   };

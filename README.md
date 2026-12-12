@@ -79,6 +79,12 @@ Link mit `?haushalt=CODE`; danach teilen beide dieselben Daten. Wer den Code ken
 kann die Daten lesen und ändern, also den Link nur an Mitbewohner weitergeben.
 Darstellung und gewählte Einkaufsliste bleiben pro Gerät.
 
+Seit Version 0.6.0 wird jeder Eintrag einzeln unter `homes/CODE/v2/<sammlung>/<id>`
+gespeichert. Pro Eintrag gewinnt die neueste Änderung; Gelöschtes bleibt als
+Grabstein erhalten, damit es nicht zurückkommt. Änderungen ohne Netz werden lokal
+vorgemerkt und beim Wiederverbinden nachgeschickt. Beim ersten Start übernimmt die
+App automatisch die Daten der alten Version (`homes/CODE/state`).
+
 ## Wünsche (Funktionen anfragen)
 
 Unter **Mehr → Wünsche** tragen alle im Haushalt neue Funktionen ein und stimmen
