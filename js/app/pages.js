@@ -1,0 +1,265 @@
+/* Forest Wohnung – Seiten (Module) und Startseite.
+   Teil der App (js/app/*.js). Alle Dateien teilen sich einen gemeinsamen Gültigkeitsbereich und
+   werden in index.html in fester Reihenfolge geladen. */
+/* ---- Module ---- */
+const REP = { w: 'wöchentlich', '2w': 'alle 2 Wochen', m: 'monatlich', y: 'jährlich' };
+const nextOcc = (d, r) => {
+  const x = D(d);
+  if (r === 'w') x.setDate(x.getDate() + 7);
+  else if (r === '2w') x.setDate(x.getDate() + 14);
+  else if (r === 'm') x.setMonth(x.getMonth() + 1);
+  else if (r === 'y') x.setFullYear(x.getFullYear() + 1);
+  return iso(x);
+};
+const evs = (days = 90) => {
+  const t = today(),
+    end = addD(t, days),
+    out = [];
+  S.events.forEach(e => {
+    if (!e.rep) {
+      if (e.date >= t) out.push(e);
+      return;
+    }
+    let d = e.date,
+      g = 0;
+    while (d < t && g++ < 2000) d = nextOcc(d, e.rep);
+    while (d <= end && g++ < 2200) {
+      out.push(Object.assign({}, e, { date: d, occ: d !== e.date }));
+      d = nextOcc(d, e.rep);
+    }
+  });
+  return out.sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+};
+const modules = [
+  {
+    id: 'uebersicht',
+    title: 'Übersicht',
+    icon: 'home',
+    add: 'quick',
+    render() {
+      return (
+        launcher() +
+        layout()
+          .order.filter(id => !layout().hidden.includes(id))
+          .map(id => {
+            const w = WIDGETS.find(x => x.id === id);
+            return w ? w.r() : '';
+          })
+          .join('') +
+        `<button class="btn w" data-a="dash">${ic('sliders')}Übersicht anpassen</button>`
+      );
+    },
+  },
+  {
+    id: 'einkauf',
+    title: 'Einkauf',
+    icon: 'cart',
+    add: 'item',
+    render() {
+      if (!S.lists.some(l => l.id === S.cur)) S.cur = S.lists[0]?.id;
+      const its = S.items.filter(i => i.list === S.cur),
+        op = its.filter(i => !i.done),
+        dn = its.filter(i => i.done);
+      const row = i =>
+        `<div class="it ${i.done ? 'done' : ''}">${chk(i.done, 'tick', i.id, i.text)}<div class="grow">${esc(i.text)}${i.done ? von(i.doneBy, 'abgehakt von ') : von(i.by)}</div>${i.qty ? `<span class="mut">${esc(i.qty)}</span>` : ''}${delb('delitem', i.id, i.text)}</div>`;
+      return `<div class="chips" role="group" aria-label="Listen">${S.lists.map(l => `<button class="chip" aria-pressed="${l.id === S.cur}" data-a="list" data-id="${l.id}">${esc(l.name)} ${S.items.filter(i => i.list === l.id && !i.done).length}</button>`).join('')}<button class="chip" data-a="addlist">+ Liste</button></div>
+<section class="card">${its.length ? op.map(row).join('') + (dn.length ? `<div class="day">Erledigt</div>` + dn.map(row).join('') : '') : empty('Diese Liste ist leer')}</section>
+<div class="row" style="flex-wrap:wrap">${dn.length ? `<button class="btn grow" data-a="clear">Erledigte löschen</button>` : ''}<button class="btn grow" data-a="renlist">Umbenennen</button><button class="btn grow" data-a="dellist">Liste löschen</button></div>`;
+    },
+  },
+  {
+    id: 'termine',
+    title: 'Termine',
+    icon: 'cal',
+    add: 'event',
+    render() {
+      const l = evs(),
+        days = [...new Set(l.map(e => e.date))];
+      return days.length
+        ? days
+            .map(
+              d =>
+                `<div class="day">${esc(dayLbl(d))}</div><section class="card">${l
+                  .filter(e => e.date === d)
+                  .map(
+                    e =>
+                      `<div class="it"><div class="grow"><b>${esc(e.title)}</b><div class="mut">${e.time ? esc(e.time) + ' Uhr' : 'ganztägig'}${e.rep ? ' · ↻ ' + REP[e.rep] : ''}${e.note ? ' · ' + esc(e.note) : ''}${e.by ? ' · ' + esc(e.by) : ''}</div></div>${delb('delev', e.id, e.title + (e.rep ? ' (Serie)' : ''))}</div>`,
+                  )
+                  .join('')}</section>`,
+            )
+            .join('')
+        : `<section class="card">${empty('Keine anstehenden Termine')}</section>`;
+    },
+  },
+  {
+    id: 'wartung',
+    title: 'Wartung',
+    icon: 'wr',
+    add: 'maint',
+    render() {
+      return (
+        [...S.maint]
+          .sort((a, b) => left(a) - left(b))
+          .map(m => {
+            const n = left(m),
+              d = n <= 0;
+            return `<section class="card ${d ? 'due' : ''}"><div class="row"><h3 class="grow">${esc(m.title)}</h3>${delb('delm', m.id, m.title)}</div>
+<span class="badge ${d ? 'd' : ''}">${lbl(n)}</span><div class="bar ${d ? 'd' : ''}" role="progressbar" aria-valuenow="${pct(m)}" aria-valuemin="0" aria-valuemax="100" aria-label="Intervall"><i style="width:${pct(m)}%"></i></div>
+<div class="row"><span class="mut grow">alle ${m.days} Tage · zuletzt ${fmt(m.last, { day: 'numeric', month: 'short', year: 'numeric' })}${m.lastBy ? ' von ' + esc(m.lastBy) : ''}</span><button class="btn ${d ? 'a' : 'p'}" data-a="donem" data-id="${m.id}">Erledigt</button></div></section>`;
+          })
+          .join('') || `<section class="card">${empty('Keine Wartungspunkte')}</section>`
+      );
+    },
+  },
+  {
+    id: 'pflanzen',
+    title: 'Pflanzen',
+    icon: 'leaf',
+    add: 'plant',
+    render() {
+      return (
+        [...S.plants]
+          .sort((a, b) => left(a) - left(b))
+          .map(p => {
+            const n = left(p),
+              d = n <= 0;
+            return `<section class="card ${d ? 'due' : ''}"><div class="row"><div class="grow"><h3>${esc(p.name)}</h3><div class="mut">${esc(p.room)}</div></div>${delb('delp', p.id, p.name)}</div>
+<span class="badge ${d ? 'd' : ''}">${n < 0 ? `seit ${-n} ${-n == 1 ? 'Tag' : 'Tagen'} durstig` : n === 0 ? 'heute gießen' : `gießen in ${n} ${n == 1 ? 'Tag' : 'Tagen'}`}</span><div class="bar ${d ? 'd' : ''}"><i style="width:${pct(p)}%"></i></div>
+<div class="row"><span class="mut grow">alle ${p.days} Tage · zuletzt ${fmt(p.last)}${p.lastBy ? ' von ' + esc(p.lastBy) : ''}</span><button class="btn ${d ? 'a' : 'p'}" data-a="water" data-id="${p.id}">${ic('drop')}Gegossen</button></div></section>`;
+          })
+          .join('') || `<section class="card">${empty('Keine Pflanzen')}</section>`
+      );
+    },
+  },
+  {
+    id: 'wuensche',
+    title: 'Wünsche',
+    icon: 'idea',
+    add: 'idea',
+    render() {
+      const L = S.ideas || [];
+      const one = w => {
+        const v = voted().includes(w.id);
+        return `<div class="it idea"><button class="vote" aria-pressed="${v}" data-a="vote" data-id="${w.id}" aria-label="Dafür stimmen"><span>${ic('up')}</span><b>${w.votes || 0}</b></button><div class="grow"><b>${esc(w.title)}</b>${w.note ? `<div class="mut pre">${esc(w.note)}</div>` : ''}<div class="mut">${w.by ? esc(w.by) + ' · ' : ''}${fmtD(w.created)}</div><button class="badge ${w.status === 'geplant' ? 'd' : ''}" data-a="istat" data-id="${w.id}" aria-label="Status ändern">${IST[w.status] || IST.neu}</button></div>${delb('delidea', w.id, w.title)}</div>`;
+      };
+      return (
+        `<div class="ban">${ic('idea')}<span>Was soll die App noch können? Wünsche eintragen, abstimmen, und Claude baut sie ein.</span></div>` +
+        (['neu', 'geplant', 'fertig']
+          .map(st => {
+            const l = L.filter(w => (w.status || 'neu') === st).sort((a, b) => (b.votes || 0) - (a.votes || 0));
+            return l.length
+              ? `<div class="day">${IST[st]}</div><section class="card">${l.map(one).join('')}</section>`
+              : '';
+          })
+          .join('') || `<section class="card">${empty('Noch keine Wünsche – tippe auf +')}</section>`) +
+        (L.some(w => w.status !== 'fertig')
+          ? `<button class="btn w" data-a="ideacopy" style="margin-top:12px">Offene Wünsche kopieren</button>`
+          : '')
+      );
+    },
+  },
+  {
+    id: 'aufgaben',
+    title: 'Aufgaben',
+    icon: 'list',
+    add: 'task',
+    render() {
+      const mine = S.tasks.filter(t => !isDone(t) && me() && t.as === me().id);
+      return (
+        taskStats() +
+          ['d', 'w', 'o']
+            .map(f => {
+              const l = S.tasks.filter(t => t.freq === f);
+              return l.length
+                ? `<div class="day">${FQ[f]}</div><section class="card">${l.map(t => `<div class="it ${isDone(t) ? 'done' : ''}">${chk(isDone(t), 'task', t.id, t.title)}<div class="grow">${esc(t.title)}${isDone(t) ? von(t.doneBy, 'erledigt von ') + (t.rot && mName(t.as) ? `<div class="mut by">als Nächstes: ${esc(mName(t.as))}</div>` : '') : `<button class="by asb" data-a="tas" data-id="${t.id}" aria-label="Zuständigkeit ändern">${asLbl(t)}</button>`}</div>${delb('delt', t.id, t.title)}</div>`).join('')}</section>`
+                : '';
+            })
+            .join('') || `<section class="card">${empty('Keine Aufgaben')}</section>`
+      );
+    },
+  },
+  { id: 'essen', title: 'Essen', icon: 'meal', add: 'recipe', render: () => essen() },
+  {
+    id: 'steuerung',
+    title: 'Steuerung',
+    icon: 'rc',
+    render() {
+      const rooms = [...new Set(S.devices.map(d => d.room))];
+      const one = d => {
+        const n = esc(d.name);
+        if (d.type === 'light')
+          return `<div class="it" style="flex-wrap:wrap"><span class="row grow">${ic('bulb')}<b>${n}</b></span><span class="mut"><span class="rv">${d.on ? d.val : 0}</span> %</span>${sw(d.on, 'dev', d.id, d.name)}<input type="range" min="0" max="100" step="5" value="${d.on ? d.val : 0}" data-r="dim" data-id="${d.id}" aria-label="${n} Helligkeit" style="flex-basis:100%"></div>`;
+        if (d.type === 'heat')
+          return `<div class="it"><span class="row grow">${ic('therm')}<span><b>${n}</b><div class="mut">Aktuell ${nums(d.cur)} °C</div></span></span><span class="step"><button class="ib" data-a="temp" data-id="${d.id}" data-v="-0.5" aria-label="Kälter">${ic('minus')}</button><b>${nums(d.target.toFixed(1))}°</b><button class="ib" data-a="temp" data-id="${d.id}" data-v="0.5" aria-label="Wärmer">${ic('plus')}</button></span></div>`;
+        if (d.type === 'blind')
+          return `<div class="it" style="flex-wrap:wrap"><span class="row grow">${ic('blind')}<b>${n}</b></span><span class="mut"><span class="rv">${d.pos}</span> % offen</span><input type="range" min="0" max="100" step="5" value="${d.pos}" data-r="pos" data-id="${d.id}" aria-label="${n} Position" style="flex-basis:100%"></div>`;
+        return `<div class="it"><span class="row grow">${ic('lock')}<span><b>${n}</b><div class="mut">${d.locked ? 'Verriegelt' : 'Entriegelt'}</div></span></span><button class="btn ${d.locked ? '' : 'a'}" data-a="dev" data-id="${d.id}">${d.locked ? 'Entriegeln' : 'Verriegeln'}</button></div>`;
+      };
+      return (
+        (((window.HOME_CONFIG || {}).mode || 'mock') === 'mock'
+          ? `<div class="ban">${ic('info')}<span>Demo – noch nicht mit der echten Steuerung verbunden</span></div>`
+          : '') +
+        (SCN.length
+          ? `<div class="day">Lichtszenen</div><section class="card"><div class="scn">${SCN.map(x => `<button class="scb" data-a="scene" data-id="${esc(x.id)}">${ic(P[x.icon] ? x.icon : 'bulb')}<span>${esc(x.name)}</span></button>`).join('')}</div></section>`
+          : '') +
+        rooms
+          .map(
+            r =>
+              `<div class="day">${esc(r)}</div><section class="card">${S.devices
+                .filter(d => d.room === r)
+                .map(one)
+                .join('')}</section>`,
+          )
+          .join('') +
+        `<div class="day">Aktivität</div><section class="card"><ul class="log">${S.log.map(l => `<li><time>${esc(l.t)}</time><span>${esc(l.m)}${l.by ? ` <em class="mut">· ${esc(l.by)}</em>` : ''}</span></li>`).join('') || '<li>Noch nichts</li>'}</ul></section>`
+      );
+    },
+  },
+];
+/* ---- Startseite: Kachel-Menü ---- */
+const TILE = {
+  einkauf: () => {
+    const n = S.items.filter(i => !i.done).length;
+    return [n, n == 1 ? 'Artikel offen' : 'Artikel offen'];
+  },
+  termine: () => {
+    const n = evs(7).length;
+    return [n, 'diese Woche'];
+  },
+  aufgaben: () => {
+    const n = S.tasks.filter(t => !isDone(t) && (!me() || !t.as || t.as === me().id)).length;
+    return [n, me() ? 'für dich offen' : 'offen'];
+  },
+  pflanzen: () => {
+    const n = S.plants.filter(p => left(p) <= 0).length;
+    return [n, n ? 'durstig' : 'alle versorgt'];
+  },
+  wartung: () => {
+    const n = S.maint.filter(m => left(m) <= 0).length;
+    return [n, 'fällig'];
+  },
+  wuensche: () => {
+    const n = (S.ideas || []).filter(w => w.status !== 'fertig').length;
+    return [n, 'offen'];
+  },
+};
+const launcher = () => {
+  const t = today(),
+    sh = mealOf(t, 'all');
+  let food;
+  if (sh)
+    food = `<div class="lfm">${present(t).map(av).join('')}<span>${mealTxt(sh) || 'Zusammen – noch offen'}</span></div>`;
+  else
+    food = mem()
+      .map(m => {
+        const x = mealOf(t, m.id);
+        return `<div class="lfm">${av(m.id)}<span>${away(t, m.id) ? '<i>weg</i>' : mealTxt(x) || '<i>noch nichts geplant</i>'}</span></div>`;
+      })
+      .join('');
+  return `<a class="ltile lfood" href="#essen"><span class="lic">${ic('meal')}</span><span class="grow"><small>Heute essen</small>${food}</span><span class="lgo">›</span></a>
+<div class="lgrid">${MORE.map(id => {
+    const x = modules.find(y => y.id === id),
+      c = TILE[id]();
+    return `<a class="ltile${c[0] && (id === 'pflanzen' || id === 'wartung') ? ' warn' : ''}" href="#${id}"><span class="lic">${ic(x.icon)}</span><b>${x.title}</b><span class="lnum">${c[0]}<small> ${c[1]}</small></span></a>`;
+  }).join('')}</div>`;
+};

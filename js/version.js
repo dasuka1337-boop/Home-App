@@ -1,3 +1,3 @@
 /* App-Version. Bei jeder Änderung erhöhen (auch VERSION in sw.js anpassen). */
-window.APP_VERSION = '1.4.3';
+window.APP_VERSION = '1.5.0';
 window.APP_BUILD = '2026-12-12';
