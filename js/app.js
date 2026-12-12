@@ -35,7 +35,8 @@ log:[{t:'07:12',m:'Haustür: verriegelt'},{t:'06:45',m:'Schlafzimmer Rollladen: 
 let S;
 try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
 S=Object.assign(seed(),S&&typeof S==='object'?S:{});
-const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+const store=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+const save=()=>{store();window.HomeSync&&HomeSync.push(S)};
 /* ---- Smart-Home-Adapter ---- */
 /* Alle Geraeteaktionen laufen ueber homeApi (js/home-api.js). Modus/URL in js/config.js. */
 const homeApi=createHomeApi(window.HOME_CONFIG||{});
@@ -118,15 +119,21 @@ const render=()=>{
 const m=modules.find(x=>x.id===cur);
 $('#ht').textContent=m.title;document.title=m.title+' – Forest Wohnung';
 const a=$('#ha');a.hidden=!m.add;a.innerHTML=ic('plus');
-$('#app').innerHTML=m.render()+`<p class="foot">Beispieldaten – alles wird lokal auf diesem Gerät gespeichert</p>`;
+$('#app').innerHTML=m.render()+`<p class="foot">${window.HomeSync&&HomeSync.configured()?'Gemeinsame Daten – synchronisiert':'Beispieldaten – alles wird lokal auf diesem Gerät gespeichert'}</p>`;
 $('#nav').innerHTML=TABS.map(id=>{const x=modules.find(y=>y.id===id);return`<a href="#${id}"${cur===id?' aria-current="page"':''}>${ic(x.icon)}${x.title}</a>`}).join('')+`<button data-a="more"${MORE.includes(cur)?' aria-current="page"':''}>${ic('more')}Mehr</button>`;
 if(last!==cur){scrollTo(0,0);last=cur}};
 const go=()=>{cur=route();render()};
+/* ---- Gemeinsam nutzen ---- */
+const shareHtml=()=>{const H=window.HomeSync;if(!H||!H.configured())return`<div class="day">Gemeinsam nutzen</div><p class="mut">Noch nicht eingerichtet – Daten bleiben auf diesem Gerät.</p>`;
+return`<div class="day">Gemeinsam nutzen</div><p class="mut">Status: ${esc(H.status())}. Wer den Einladungslink öffnet, sieht dieselben Listen, Termine und Aufgaben.</p><button class="btn p w" data-a="invite">Einladungslink teilen</button>`};
 /* ---- Aktionen ---- */
 const A={
 add(){const m=modules.find(x=>x.id===cur);if(m.add)form(m.add)},close,undo(){toast.u&&toast.u();$('#tw').innerHTML=''},
-more(){openSheet('Mehr',MORE.map(id=>{const x=modules.find(y=>y.id===id);return`<a class="ml" href="#${id}">${ic(x.icon)}${x.title}</a>`}).join('')+`<div class="day">Darstellung</div><div class="row">${[['auto','Auto'],['light','Hell'],['dark','Dunkel']].map(t=>`<button class="chip grow" aria-pressed="${S.theme===t[0]}" data-a="theme" data-id="${t[0]}">${t[1]}</button>`).join('')}</div>`)},
+more(){openSheet('Mehr',MORE.map(id=>{const x=modules.find(y=>y.id===id);return`<a class="ml" href="#${id}">${ic(x.icon)}${x.title}</a>`}).join('')+`${shareHtml()}<div class="day">Darstellung</div><div class="row">${[['auto','Auto'],['light','Hell'],['dark','Dunkel']].map(t=>`<button class="chip grow" aria-pressed="${S.theme===t[0]}" data-a="theme" data-id="${t[0]}">${t[1]}</button>`).join('')}</div>`)},
 theme(el){S.theme=el.dataset.id;theme();save();A.more()},
+invite(){const l=HomeSync.inviteLink();const ok=()=>toast('Einladungslink kopiert');
+if(navigator.share)navigator.share({title:'Forest Wohnung',text:'Unsere Wohnungs-App',url:l}).catch(()=>{});
+else if(navigator.clipboard)navigator.clipboard.writeText(l).then(ok,()=>prompt('Link kopieren:',l));else prompt('Link kopieren:',l)},
 list(el){S.cur=el.dataset.id;save();render()},addlist(){form('list')},
 dellist(){const l=S.lists.find(x=>x.id===S.cur);del(()=>{S.items=S.items.filter(i=>i.list!==l.id);S.lists=S.lists.filter(x=>x.id!==l.id);S.cur=S.lists[0].id},'Liste „'+l.name+'“ gelöscht')},
 tick(el){const i=S.items.find(x=>x.id===el.dataset.id);i.done=!i.done;save();render()},
@@ -155,4 +162,5 @@ document.addEventListener('change',e=>{const r=e.target.closest('[data-r]');if(r
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sh').hidden)close()});
 window.addEventListener('hashchange',go);
 theme();go();
+if(window.HomeSync)HomeSync.start(d=>{const keep={cur:S.cur,theme:S.theme};S=Object.assign(seed(),d,keep);if(!S.lists.some(l=>l.id===S.cur)&&S.lists[0])S.cur=S.lists[0].id;store();render()},()=>S);
 }
