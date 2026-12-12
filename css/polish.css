@@ -1017,3 +1017,11 @@ input[type='range'] {
 .card.go:active {
   transform: translateY(2px) scale(0.99);
 }
+
+/* Tastatur: Blatt über der Bildschirmtastatur halten (siehe main.js) */
+.sh {
+  bottom: var(--kb, 0px);
+}
+.pn {
+  max-height: calc(100dvh - var(--kb, 0px) - 24px);
+}
