@@ -380,7 +380,7 @@ const close = () => {
 const form = k =>
   openSheet(
     F[k].t,
-    `<form data-form="${k}">${F[k].f.map(field).join('')}<button class="btn p w" type="submit">Hinzufügen</button></form>`,
+    `<form data-form="${k}" autocomplete="off">${F[k].f.map(field).join('')}<button class="btn p w" type="submit">Hinzufügen</button></form>`,
   );
 const toast = (m, undo) => {
   $('#tw').innerHTML =

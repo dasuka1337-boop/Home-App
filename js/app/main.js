@@ -142,3 +142,21 @@ if (window.HomeSync) {
     if (x) x.textContent = HomeSync.status();
   });
 }
+
+/* Tastatur: Blatt bleibt darüber sichtbar.
+   Android nutzt interactive-widget=resizes-content (index.html); iOS verkleinert nur den sichtbaren
+   Bereich – dort schieben wir das Blatt um die Tastaturhöhe nach oben. */
+if (window.visualViewport) {
+  const vv = window.visualViewport;
+  const kb = () =>
+    document.documentElement.style.setProperty(
+      '--kb',
+      Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) + 'px',
+    );
+  vv.addEventListener('resize', kb);
+  vv.addEventListener('scroll', kb);
+}
+document.addEventListener('focusin', e => {
+  const f = e.target.closest('#sb input, #sb textarea, #sb select');
+  if (f) setTimeout(() => f.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300);
+});
