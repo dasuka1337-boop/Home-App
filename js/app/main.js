@@ -160,3 +160,33 @@ document.addEventListener('focusin', e => {
   const f = e.target.closest('#sb input, #sb textarea, #sb select');
   if (f) setTimeout(() => f.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300);
 });
+
+/* Tastatur offen (sichtbare Höhe deutlich kleiner als ohne Eingabe) → body.kbd:
+   untere Leiste weg, Suchfeld unter den Kopf scrollen, damit die Treffer darunter sichtbar sind. */
+const editable = el =>
+  !!el &&
+  (el.tagName === 'TEXTAREA' ||
+    el.isContentEditable ||
+    (el.tagName === 'INPUT' && !/^(checkbox|radio|range|button|submit|reset|color|file|image)$/.test(el.type)));
+const visH = () => (window.visualViewport ? visualViewport.height : innerHeight);
+let baseH = visH();
+const toTop = f => {
+  const hd = $('header');
+  scrollTo({ top: Math.max(0, f.getBoundingClientRect().top + scrollY - (hd ? hd.offsetHeight : 0) - 10) });
+};
+const kbd = () => {
+  const ae = document.activeElement,
+    h = visH();
+  if (!editable(ae)) baseH = h;
+  const on = editable(ae) && h < baseH - 120,
+    was = document.body.classList.contains('kbd');
+  document.body.classList.toggle('kbd', on);
+  if (on && !was && ae.matches('main .srch')) setTimeout(() => toTop(ae), 60);
+};
+if (window.visualViewport) visualViewport.addEventListener('resize', kbd);
+addEventListener('resize', kbd);
+document.addEventListener('focusin', e => {
+  kbd();
+  if (document.body.classList.contains('kbd') && e.target.matches('main .srch')) setTimeout(() => toTop(e.target), 60);
+});
+document.addEventListener('focusout', () => setTimeout(kbd, 50));
