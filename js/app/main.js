@@ -8,9 +8,16 @@ const theme = () => {
     : (document.documentElement.dataset.theme = S.theme);
 };
 document.addEventListener('click', e => {
-  if (e.target.closest('#sb a')) {
-    close();
-    return;
+  {
+    const a = e.target.closest('#sb a');
+    if (a) {
+      const h = a.getAttribute('href') || '';
+      if (h[0] === '#') {
+        e.preventDefault();
+        close(() => (location.hash = h));
+      } else close();
+      return;
+    }
   }
   if (e.target.closest('nav a')) hap('select');
   {
