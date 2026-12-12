@@ -52,8 +52,79 @@ document.addEventListener('input', e => {
   if (r) {
     const v = r.closest('.it').querySelector('.rv');
     if (v) v.textContent = r.value;
+    r.style.setProperty('--f', (r.value - r.min) / (r.max - r.min || 1));
   }
 });
+
+/* Regler auf dem Handy: Scrollen über einen Regler verstellt ihn nicht mehr.
+   Die Regler selbst nehmen keine Berührung an (.touch input[type=range] in polish.css); hier entscheidet
+   die erste Bewegung: senkrecht = Seite scrollen, waagrecht = Regler ziehen, Antippen = Wert dorthin. */
+if (matchMedia('(pointer: coarse)').matches) {
+  document.documentElement.classList.add('touch');
+  const TH = 26; // Daumengrösse aus polish.css
+  let rg = null,
+    lastScroll = 0;
+  addEventListener('scroll', () => (lastScroll = Date.now()), { passive: true });
+  const rangeAt = (x, y) =>
+    [...document.querySelectorAll('input[type=range]')].find(r => {
+      const b = r.getBoundingClientRect();
+      return !r.disabled && b.width && x >= b.left - 4 && x <= b.right + 4 && y >= b.top && y <= b.bottom;
+    });
+  const setR = (r, x) => {
+    const b = r.getBoundingClientRect(),
+      min = +r.min || 0,
+      max = r.max === '' ? 100 : +r.max,
+      st = +r.step || 1,
+      f = Math.min(1, Math.max(0, (x - b.left - TH / 2) / (b.width - TH))),
+      v = Math.min(max, Math.max(min, min + Math.round((f * (max - min)) / st) * st));
+    if (String(v) !== r.value) {
+      r.value = v;
+      r.dispatchEvent(new Event('input', { bubbles: true }));
+      hap('select');
+    }
+  };
+  document.addEventListener(
+    'touchstart',
+    e => {
+      const t = e.touches[0],
+        r = e.touches.length === 1 && rangeAt(t.clientX, t.clientY);
+      rg = r
+        ? { r, x: t.clientX, y: t.clientY, v: r.value, t: Date.now(), fling: Date.now() - lastScroll < 250 }
+        : null;
+    },
+    { passive: true },
+  );
+  document.addEventListener(
+    'touchmove',
+    e => {
+      if (!rg) return;
+      const t = e.touches[0],
+        dx = t.clientX - rg.x,
+        dy = t.clientY - rg.y;
+      if (!rg.drag) {
+        if (Math.abs(dy) > 8 && Math.abs(dy) >= Math.abs(dx)) return void (rg = null); // scrollen
+        if (Math.abs(dx) < 8) return;
+        rg.drag = true;
+        rg.r.classList.add('drag');
+      }
+      if (e.cancelable) e.preventDefault();
+      setR(rg.r, t.clientX);
+    },
+    { passive: false },
+  );
+  document.addEventListener('touchend', e => {
+    if (!rg) return;
+    const g = rg;
+    rg = null;
+    g.r.classList.remove('drag');
+    if (!g.drag && !g.fling && Date.now() - g.t < 500) setR(g.r, e.changedTouches[0].clientX);
+    if (g.r.value !== g.v) g.r.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  document.addEventListener('touchcancel', () => {
+    if (rg) rg.r.classList.remove('drag');
+    rg = null;
+  });
+}
 document.addEventListener('change', e => {
   const r = e.target.closest('[data-r]');
   if (r) {

@@ -188,11 +188,11 @@ const modules = [
       const one = d => {
         const n = esc(d.name);
         if (d.type === 'light')
-          return `<div class="it" style="flex-wrap:wrap"><span class="row grow">${ic('bulb')}<b>${n}</b></span><span class="mut"><span class="rv">${d.on ? d.val : 0}</span> %</span>${sw(d.on, 'dev', d.id, d.name)}<input type="range" min="0" max="100" step="5" value="${d.on ? d.val : 0}" data-r="dim" data-id="${d.id}" aria-label="${n} Helligkeit" style="flex-basis:100%"></div>`;
+          return `<div class="it" style="flex-wrap:wrap"><span class="row grow">${ic('bulb')}<b>${n}</b></span><span class="mut"><span class="rv">${d.on ? d.val : 0}</span> %</span>${sw(d.on, 'dev', d.id, d.name)}<input type="range" min="0" max="100" step="5" value="${d.on ? d.val : 0}" data-r="dim" data-id="${d.id}" aria-label="${n} Helligkeit" style="flex-basis:100%;--f:${(d.on ? d.val : 0) / 100}"></div>`;
         if (d.type === 'heat')
           return `<div class="it"><span class="row grow">${ic('therm')}<span><b>${n}</b><div class="mut">Aktuell ${nums(d.cur)} °C</div></span></span><span class="step"><button class="ib" data-a="temp" data-id="${d.id}" data-v="-0.5" aria-label="Kälter">${ic('minus')}</button><b>${nums(d.target.toFixed(1))}°</b><button class="ib" data-a="temp" data-id="${d.id}" data-v="0.5" aria-label="Wärmer">${ic('plus')}</button></span></div>`;
         if (d.type === 'blind')
-          return `<div class="it" style="flex-wrap:wrap"><span class="row grow">${ic('blind')}<b>${n}</b></span><span class="mut"><span class="rv">${d.pos}</span> % offen</span><input type="range" min="0" max="100" step="5" value="${d.pos}" data-r="pos" data-id="${d.id}" aria-label="${n} Position" style="flex-basis:100%"></div>`;
+          return `<div class="it" style="flex-wrap:wrap"><span class="row grow">${ic('blind')}<b>${n}</b></span><span class="mut"><span class="rv">${d.pos}</span> % offen</span><input type="range" min="0" max="100" step="5" value="${d.pos}" data-r="pos" data-id="${d.id}" aria-label="${n} Position" style="flex-basis:100%;--f:${d.pos / 100}"></div>`;
         return `<div class="it"><span class="row grow">${ic('lock')}<span><b>${n}</b><div class="mut">${d.locked ? 'Verriegelt' : 'Entriegelt'}</div></span></span><button class="btn ${d.locked ? '' : 'a'}" data-a="dev" data-id="${d.id}">${d.locked ? 'Entriegeln' : 'Verriegeln'}</button></div>`;
       };
       return (
