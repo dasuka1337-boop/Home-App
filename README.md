@@ -124,3 +124,30 @@ POST {baseUrl}/scenes/{id}  -> { ok, patches: [{ id, patch }], msg }
 **Home Assistant (geplant):** Die App kann in HA als Dashboard-Seite (Webseiten-Karte /
 Seitenleisten-Eintrag) eingebunden werden – dieselbe Quelle wie auf dem Handy. Ein
 Home-Assistant-Adapter für Geräte, Sensoren und Szenen folgt.
+
+## Putzplan & wiederkehrende Termine
+
+- Aufgaben haben eine Zuständigkeit: **im Wechsel**, eine feste Person oder **Alle**.
+  Antippen des Schilds wechselt sie. Bei „im Wechsel“ ist nach dem Abhaken automatisch
+  die nächste Person dran. Erledigtes landet in `S.history` (synchronisiert) und
+  erscheint als Statistik „Diese Woche erledigt“.
+- Termine können sich wiederholen (wöchentlich, alle 2 Wochen, monatlich, jährlich).
+- Kachel **Diese Woche** auf der Übersicht: Termine, Gießen, Wartung und deine Aufgaben
+  der nächsten 7 Tage.
+
+## Push-Erinnerungen
+
+Die App meldet sich (Mehr → Erinnerungen) mit Web Push an und speichert das Abo unter
+`homes/CODE/push`. Verschickt wird per GitHub Actions (`.github/workflows/reminders.yml`,
+alle 15 Minuten) mit `scripts/remind.mjs`:
+
+- 60 Minuten vor Terminen mit Uhrzeit,
+- morgens (ab `MORNING_HOUR`) eine Zusammenfassung pro Person: Termine, „Du bist dran“,
+  Gießen, Wartung.
+
+Einmalige Einrichtung unter **Settings → Secrets and variables → Actions**:
+`VAPID_PRIVATE_KEY` (privater Schlüssel zum öffentlichen in `js/config.js`) und
+`HOUSEHOLD_CODE` (unter Mehr → „Haushalts-Code kopieren“). Zeitzone in der Workflow-Datei
+(`TZ_NAME`). Auf dem iPhone funktionieren Benachrichtigungen nur, wenn die App über
+„Zum Home-Bildschirm“ installiert ist (iOS 16.4+). Hinweis: GitHub pausiert geplante
+Workflows nach 60 Tagen ohne Commits – dann einmal unter *Actions* wieder aktivieren.

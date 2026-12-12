@@ -101,3 +101,18 @@ box-shadow:
 .scb{margin-bottom:2px}
 .ban{background-image:none}
 .card.due{background-image:none;border-bottom-color:light-dark(#c98a2a,#7a5414)}
+
+/* Putzplan & Woche */
+.who{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;background:var(--okbg);color:var(--ok)}
+.who.me{background:var(--acc);color:#2a1d02}
+.srow{display:flex;align-items:center;gap:12px;min-height:34px}
+.srow b{width:84px;font-size:14px}
+.sbar{flex:1;height:10px;border-radius:6px;background:var(--line);overflow:hidden;box-shadow:inset 0 1px 2px #0000001a}
+.sbar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--g2),var(--ok));transition:width .5s var(--ease)}
+.snum{width:24px;text-align:right;font-weight:800}
+.wkd{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:12px 0 2px}
+.wkd:first-of-type{margin-top:0}
+.wki{min-height:44px;gap:10px}
+.wki svg{width:18px;height:18px;color:var(--ok)}
+.asb{background:none;border:0;padding:4px 0;margin:0;text-align:left;font:inherit;cursor:pointer;min-height:32px}
+.asb:active{transform:scale(.97)}

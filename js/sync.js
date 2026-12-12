@@ -11,7 +11,7 @@
 window.HomeSync = (function () {
   const cfg = (window.HOME_CONFIG || {}).sync || {};
   const LOCAL_ONLY = ['cur', 'theme'];           // pro Gerät, wird nicht geteilt
-  const COLLS = ['lists', 'items', 'events', 'maint', 'plants', 'tasks', 'ideas', 'members', 'devices'];
+  const COLLS = ['lists', 'items', 'events', 'maint', 'plants', 'tasks', 'ideas', 'members', 'devices', 'history'];
   const META = '_meta';                          // alles andere (z. B. Protokoll) als Ganzes
   const CODE_KEY = 'forestHome.household';
   const LS = k => 'forestHome.sync.' + k;
@@ -153,7 +153,7 @@ window.HomeSync = (function () {
   }
 
   return {
-    configured, code: () => code, status: () => status,
+    configured, code: () => code, status: () => status, baseUrl: () => (configured() && code ? base() : ''),
     onStatus(f) { listeners.push(f); },
     /* nach jeder lokalen Änderung aufrufen */
     push(S) {
