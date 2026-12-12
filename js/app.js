@@ -152,7 +152,7 @@ events:[[0,'17:00','Paket beim Nachbarn abholen',''],[1,'09:30','Handwerker: Was
 maint:[['Heizung entlüften',180,-190],['Rauchmelder testen',30,-12],['Filter Dunstabzug reinigen',90,-80],['Entkalken Kaffeemaschine',60,-61],['Siphon Waschbecken reinigen',120,-30]].map(x=>({id:uid(),title:x[0],days:x[1],last:a(x[2])})),
 plants:[['Monstera','Wohnzimmer',7,-7],['Ficus','Wohnzimmer',10,-4],['Küchenkräuter','Küche',3,-4],['Bogenhanf','Schlafzimmer',14,-5],['Orchidee','Bad',7,-2]].map(x=>({id:uid(),name:x[0],room:x[1],days:x[2],last:a(x[3])})),
 ideas:[],history:[],recipes:[],recDel:[],meals:[],away:[],
-members:[{id:'m1',name:'Philipp',role:'user'},{id:'m2',name:'Geraldine',role:'user'}],
+members:[{id:'m1',name:'Philipp',role:'user'},{id:'m2',name:'Géraldine',role:'user'}],
 tasks:[['Geschirrspüler ausräumen','d',''],['Bett lüften','d',t],['Müll rausbringen','w',''],['Staubsaugen','w',a(-8)],['Bad putzen','w',a(-9)],['Glühbirne im Flur wechseln','o','']].map(x=>({id:uid(),title:x[0],freq:x[1],done:x[2]})),
 devices:[{id:'l1',type:'light',room:'Wohnzimmer',name:'Stehlampe',on:true,val:70},{id:'l2',type:'light',room:'Küche',name:'Deckenlicht',on:false,val:100},{id:'l3',type:'light',room:'Schlafzimmer',name:'Nachttischlampe',on:false,val:40},
 {id:'h1',type:'heat',room:'Wohnzimmer',name:'Thermostat',cur:20.5,target:21},{id:'h2',type:'heat',room:'Schlafzimmer',name:'Thermostat',cur:18.2,target:18},
@@ -162,10 +162,10 @@ log:[{t:'07:12',m:'Haustür: verriegelt'},{t:'06:45',m:'Schlafzimmer Rollladen: 
 let S;
 try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
 S=Object.assign(seed(),S&&typeof S==='object'?S:{});
-const migR=()=>{let ch=false;S.recipes=S.recipes||[];const del=S.recDel||[];
-RSEED.forEach(b=>{const x=S.recipes.find(r=>r.id===b.id);if(x){if(!x.by&&x.name===b.name){if(!x.steps||!x.steps.length){x.steps=b.steps.slice();ch=true}if(!x.region){x.region=b.region;ch=true}}}else if(!del.includes(b.id)){S.recipes.push(JSON.parse(JSON.stringify(b)));ch=true}});return ch};
+const migR=(add=true)=>{let ch=false;S.recipes=S.recipes||[];const del=S.recDel||[];
+RSEED.forEach(b=>{const x=S.recipes.find(r=>r.id===b.id);if(x){if(!x.by&&x.name===b.name){if(!x.steps||!x.steps.length){x.steps=b.steps.slice();ch=true}if(!x.region){x.region=b.region;ch=true}}}else if(add&&!del.includes(b.id)){S.recipes.push(JSON.parse(JSON.stringify(b)));ch=true}});return ch};
 migR();
-(S.members||[]).forEach(m=>{if(!m.no)m.no=m.name==='Geraldine'?['rind','schwein','lamm']:[]});
+(S.members||[]).forEach(m=>{if(m.name==='Geraldine')m.name='Géraldine';if(!m.no)m.no=m.name==='Géraldine'?['rind','schwein','lamm']:[]});
 const store=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
 const save=()=>{store();window.HomeSync&&HomeSync.push(S)};
 /* ---- Smart-Home-Adapter ---- */
@@ -403,5 +403,5 @@ pn.addEventListener('touchstart',e=>{if(pn.scrollTop>0&&!e.target.closest('.grab
 pn.addEventListener('touchmove',e=>{if(y0===null)return;dy=e.touches[0].clientY-y0;if(dy>0){pn.style.transform=`translateY(${dy}px)`;if(e.cancelable)e.preventDefault()}else{y0=null;pn.style.transform=''}},{passive:false});
 pn.addEventListener('touchend',()=>{if(y0===null)return;y0=null;pn.style.transition='transform .2s ease-out';
 if(dy>90){hap('light');pn.style.transform='translateY(100%)';setTimeout(()=>{close();pn.style.transform='';pn.style.transition=''},200)}else pn.style.transform=''})}
-if(window.HomeSync){HomeSync.start(()=>{if(migR())setTimeout(save,500);if(!S.lists.some(l=>l.id===S.cur)&&S.lists[0])S.cur=S.lists[0].id;store();render()},()=>S);HomeSync.onStatus(()=>{const x=$('#syncst');if(x)x.textContent=HomeSync.status()})}
+if(window.HomeSync){HomeSync.start(()=>{if(migR(false))setTimeout(save,500);if(!S.lists.some(l=>l.id===S.cur)&&S.lists[0])S.cur=S.lists[0].id;store();render()},()=>S);HomeSync.onStatus(()=>{const x=$('#syncst');if(x)x.textContent=HomeSync.status()})}
 }
