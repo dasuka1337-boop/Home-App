@@ -496,7 +496,7 @@ const recSheet = id => {
         '',
       )}</ul>${(r.steps || []).length ? `<div class="day">Zubereitung</div><ol class="steps">${r.steps.map((x, i) => `<li data-a="step" role="button" tabindex="0"><span class="sn">${i + 1}</span><span>${esc(x)}</span></li>`).join('')}</ol><p class="mut" style="font-size:13px">Tipp: Schritt antippen, um ihn abzuhaken.</p>` : ''}
 <div class="row" style="gap:8px;margin-top:12px"><button class="btn p grow" data-a="rtoday" data-id="${r.id}">Heute kochen</button><button class="btn grow" data-a="rshop" data-id="${r.id}">${ic('cart')}Einkaufen</button></div>
-<button class="btn w ghost" style="margin-top:10px" data-a="rdel" data-id="${r.id}">Rezept löschen</button>`,
+<div class="row" style="gap:8px;margin-top:10px"><button class="btn grow" data-a="redit" data-id="${r.id}">✏️ Rezept anpassen</button><button class="btn ghost" data-a="rdel" data-id="${r.id}">Löschen</button></div>`,
     1,
   );
 };
@@ -521,6 +521,49 @@ const addIngs = (list, label) => {
     n++;
   });
   return n;
+};
+/* Rezept-Formular für Neu & Anpassen. Merkmale und Saisons als Mehrfachauswahl (Checkbox-Chips tag_*, sea_*);
+   kein Fleisch/Fisch gewählt = vegetarisch. Speichern übernimmt F.recipe.ok (ui.js). */
+const MEAT = ['huhn', 'speck', 'rind', 'schwein', 'lamm', 'fisch', 'meer'];
+const HOPT = [
+  [90, 'sehr gesund'],
+  [75, 'gesund'],
+  [60, 'ausgewogen'],
+  [40, 'Gönn-Essen'],
+];
+const recForm = id => {
+  const r = id && rec(id),
+    v = r || { name: '', emoji: '🍽', tags: [], mins: 30, health: 60, region: 'ch', season: [], ing: [], steps: [] },
+    ing = v.ing || [],
+    steps = v.steps || [],
+    ck = (n, on, l) =>
+      `<label class="chip sm ck"><input type="checkbox" name="${n}"${on ? ' checked' : ''}><span>${l}</span></label>`,
+    hs = HOPT.some(h => h[0] === +v.health)
+      ? HOPT
+      : HOPT.concat([[+v.health, 'Gesund-Wert ' + v.health]]).sort((a, b) => b[0] - a[0]);
+  openSheet(
+    r ? 'Rezept anpassen' : 'Rezept hinzufügen',
+    `<form data-form="recipe" autocomplete="off">${r ? `<input type="hidden" name="id" value="${esc(r.id)}">` : ''}
+<label class="fld">Name<input name="name" type="text" value="${esc(v.name)}" required maxlength="80" autocomplete="off"></label>
+<label class="fld">Symbol (Emoji)<input name="emoji" type="text" value="${esc(v.emoji || '')}" maxlength="8" autocomplete="off"></label>
+<div class="fld">Fleisch & Fisch <span class="fh">nichts gewählt = vegetarisch</span><div class="chips wrap">${TAGS.filter(
+      t => MEAT.includes(t[0]),
+    )
+      .map(t => ck('tag_' + t[0], v.tags.includes(t[0]), t[2] + ' ' + t[1]))
+      .join('')}</div></div>
+<div class="fld">Weitere Merkmale<div class="chips wrap">${TAGS.filter(t => !MEAT.includes(t[0]) && t[0] !== 'veggie')
+      .map(t => ck('tag_' + t[0], v.tags.includes(t[0]), t[2] + ' ' + t[1]))
+      .join('')}</div></div>
+<div class="row" style="gap:10px;align-items:flex-start"><label class="fld grow">Zeit (Minuten)<input name="mins" type="number" min="1" max="600" inputmode="numeric" value="${+v.mins || 30}" required></label><label class="fld grow">Wie gesund?<select name="health">${hs.map(h => `<option value="${h[0]}"${h[0] === +v.health ? ' selected' : ''}>${h[1]}</option>`).join('')}</select></label></div>
+<label class="fld">Region<select name="region">${REG.map(x => `<option value="${x[0]}"${x[0] === v.region ? ' selected' : ''}>${x[1]}</option>`).join('')}</select></label>
+<div class="fld">Saison <span class="fh">nichts gewählt = ganzjährig</span><div class="chips wrap">${Object.keys(SEAS)
+      .map(k => ck('sea_' + k, (v.season || []).includes(k), SEAS[k]))
+      .join('')}</div></div>
+<label class="fld">Zutaten <span class="fh">eine pro Zeile, z. B. 200 g Reis</span><textarea name="ing" rows="${Math.min(12, Math.max(4, ing.length + 1))}" maxlength="3000">${esc(ing.join('\n'))}</textarea></label>
+<label class="fld">Zubereitung <span class="fh">ein Schritt pro Zeile</span><textarea name="steps" rows="${Math.min(14, Math.max(4, steps.length * 2 + 1))}" maxlength="6000">${esc(steps.join('\n'))}</textarea></label>
+<button class="btn p w" type="submit">${r ? 'Speichern' : 'Hinzufügen'}</button></form>`,
+    !!r,
+  );
 };
 /* Startseite „Heute essen“: fragen, ob man das geplante Rezept kochen oder planen will */
 const fopt = (a, id, e, t, sub, p) =>
@@ -553,13 +596,19 @@ const foodSheet = () => {
           1,
         );
       }),
+    edit = [...seen].map(id =>
+      fopt('redit', id, '✏️', 'Rezept anpassen', esc(rec(id).name) + ' – Zutaten, Schritte, Merkmale'),
+    ),
     free = list
       .filter(([x]) => !rec(x.r) && x.t)
       .map(([x, f]) => `<p class="mut">${f ? f + ': ' : 'Geplant: '}<b>${esc(x.t)}</b></p>`);
   openSheet(
     'Heute essen',
     cook.length || free.length
-      ? cook.join('') + free.join('') + fopt('fplan', 'plan', '🗓', 'Essen planen', 'Wochenplan öffnen und ändern')
+      ? cook.join('') +
+          free.join('') +
+          fopt('fplan', 'plan', '🗓', 'Essen planen', 'Wochenplan öffnen und ändern') +
+          edit.join('')
       : `<p class="mut" style="margin-top:0">Für heute ist noch nichts geplant.</p>` +
           fopt('fplan', 'plan', '🗓', 'Jetzt planen', 'Wochenplan, Vorschläge oder alles automatisch', 1) +
           fopt('fplan', 'rez', '📖', 'Rezept aussuchen', (S.recipes || []).length + ' Rezepte durchstöbern'),
@@ -569,6 +618,9 @@ const foodSheet = () => {
 const EA = {
   food() {
     foodSheet();
+  },
+  redit(el) {
+    recForm(el.dataset.id);
   },
   fplan(el) {
     const t = el.dataset.id;
