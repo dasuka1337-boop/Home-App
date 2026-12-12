@@ -1094,3 +1094,63 @@ input[type='range']:active::-webkit-slider-thumb {
 .touch input[type='range'] {
   pointer-events: none;
 }
+
+/* Startseite: „Heute essen“ ist ein Knopf (öffnet Auswahl Kochen / Planen) */
+button.ltile {
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.fopt {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-bottom-width: 3px;
+  border-radius: 18px;
+  padding: 14px 16px;
+  margin: 0 0 10px;
+  cursor: pointer;
+  transition: transform 0.18s var(--spring);
+}
+.fopt:active {
+  transform: translateY(2px) scale(0.98);
+}
+.fopt .fe {
+  font-size: 30px;
+  line-height: 1;
+  width: 40px;
+  flex: none;
+  text-align: center;
+}
+.fopt b {
+  display: block;
+  font-size: 17px;
+}
+.fopt small {
+  display: block;
+  color: var(--mut);
+  font-size: 13px;
+  margin-top: 2px;
+}
+.fopt .lgo {
+  margin-left: auto;
+  color: var(--mut);
+  font-size: 22px;
+}
+.fopt.p {
+  background: var(--g2);
+  color: #fff;
+  border-color: transparent;
+  border-bottom-color: #0005;
+}
+.fopt.p small,
+.fopt.p .lgo {
+  color: #ffffffc4;
+}

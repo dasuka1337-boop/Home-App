@@ -256,7 +256,7 @@ const launcher = () => {
         return `<div class="lfm">${av(m.id)}<span>${away(t, m.id) ? '<i>weg</i>' : mealTxt(x) || '<i>noch nichts geplant</i>'}</span></div>`;
       })
       .join('');
-  return `<a class="ltile lfood" href="#essen"><span class="lic">${ic('meal')}</span><span class="grow"><small>Heute essen</small>${food}</span><span class="lgo">›</span></a>
+  return `<button type="button" class="ltile lfood" data-a="food"><span class="lic">${ic('meal')}</span><span class="grow"><small>Heute essen</small>${food}</span><span class="lgo">›</span></button>
 <div class="lgrid">${MORE.map(id => {
     const x = modules.find(y => y.id === id),
       c = TILE[id]();

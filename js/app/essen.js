@@ -522,7 +522,63 @@ const addIngs = (list, label) => {
   });
   return n;
 };
+/* Startseite „Heute essen“: fragen, ob man das geplante Rezept kochen oder planen will */
+const fopt = (a, id, e, t, sub, p) =>
+  `<button class="fopt${p ? ' p' : ''}" data-a="${a}" data-id="${id}"><span class="fe">${e}</span><span class="grow"><b>${t}</b><small>${sub}</small></span><span class="lgo">›</span></button>`;
+const foodSheet = () => {
+  const d = today(),
+    mine = me() && me().id,
+    pr = present(d),
+    sh = mealOf(d, 'all'),
+    list = sh
+      ? [[sh, '']]
+      : mem()
+          .filter(m => pr.includes(m.id))
+          .sort((a, b) => (b.id === mine) - (a.id === mine))
+          .map(m => [mealOf(d, m.id), 'für ' + esc(m.name)])
+          .filter(x => x[0]),
+    seen = new Set(),
+    cook = list
+      .filter(([x]) => rec(x.r) && !seen.has(x.r) && seen.add(x.r))
+      .map(([x, f]) => {
+        const r = rec(x.r);
+        return fopt(
+          'ropen',
+          r.id,
+          esc(r.emoji || '🍳'),
+          'Kochen: ' + esc(r.name),
+          [f, `⏱ ${r.mins} Min`, (r.steps || []).length ? r.steps.length + ' Schritte' : '']
+            .filter(Boolean)
+            .join(' · '),
+          1,
+        );
+      }),
+    free = list
+      .filter(([x]) => !rec(x.r) && x.t)
+      .map(([x, f]) => `<p class="mut">${f ? f + ': ' : 'Geplant: '}<b>${esc(x.t)}</b></p>`);
+  openSheet(
+    'Heute essen',
+    cook.length || free.length
+      ? cook.join('') + free.join('') + fopt('fplan', 'plan', '🗓', 'Essen planen', 'Wochenplan öffnen und ändern')
+      : `<p class="mut" style="margin-top:0">Für heute ist noch nichts geplant.</p>` +
+          fopt('fplan', 'plan', '🗓', 'Jetzt planen', 'Wochenplan, Vorschläge oder alles automatisch', 1) +
+          fopt('fplan', 'rez', '📖', 'Rezept aussuchen', (S.recipes || []).length + ' Rezepte durchstöbern'),
+    1,
+  );
+};
 const EA = {
+  food() {
+    foodSheet();
+  },
+  fplan(el) {
+    const t = el.dataset.id;
+    close(() => {
+      ETAB = t;
+      if (t === 'plan') EWEEK = 0;
+      if (location.hash === '#essen') render();
+      else location.hash = '#essen';
+    });
+  },
   etab(el) {
     ETAB = el.dataset.id;
     render();
