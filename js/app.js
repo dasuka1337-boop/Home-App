@@ -25,7 +25,7 @@ const RSEED=(window.RECIPES||[]).map(r=>({id:r[0],name:r[1],emoji:r[2],tags:r[3]
 const REG=[['ch','🇨🇭 Schweiz'],['de','🇩🇪 Deutschland & Österreich'],['it','🇮🇹 Italien'],['med','🫒 Mittelmeer & Orient'],['asia','🥢 Asien'],['ind','🇮🇳 Indien'],['lat','🌮 Lateinamerika'],['int','🥗 International']];
 const regL=k=>(REG.find(x=>x[0]===k)||[])[1]||'';
 const rateOf=(r,id)=>((r.rate||{})[id])|0;
-let RREG='',APT=true,AVAR=[];
+let RREG='';
 let ETAB='plan',EWEEK=0,RFOR='all',RQ='',RFIL='';
 const mem=()=>S.members||[];
 const INGS=[['paprika','Paprika','paprika(?!pulver)'],['zucchini','Zucchini'],['aubergine','Aubergine'],['pilze','Pilze','champignon|pilz'],['zwiebel','Zwiebeln','zwiebel'],['knoblauch','Knoblauch'],['brokkoli','Brokkoli'],['blumenkohl','Blumenkohl'],['spinat','Spinat'],['tomate','Tomaten','tomate'],['karotte','Karotten','karotte|möhre'],['erbsen','Erbsen','(^|\\s)erbse'],['mais','Mais','(^|\\s)mais'],['bohnen','Bohnen','bohne'],['linsen','Linsen','linse'],['kichererbsen','Kichererbsen','kichererbse'],['avocado','Avocado'],['gurke','Gurke'],['sellerie','Sellerie'],['lauch','Lauch','lauch|porree'],['kohl','Kohl','kohl(?!rabi)'],['spargel','Spargel'],['suesskart','Süßkartoffel','süßkartoffel'],['oliven','Oliven','olive(?!nöl)'],['koriander','Koriander'],['kokos','Kokos'],['ei','Eier','(^|\\s)(ei|eier)(\\s|$)'],['ingwer','Ingwer'],['chili','Chili','chili']];
@@ -81,23 +81,28 @@ openSheet(`${dayLbl(d)} · ${isAll?'Zusammen':esc(m?m.name:'')}`,
 const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 const MAIN=['huhn','speck','rind','schwein','lamm','fisch','meer','veggie'];
 const mainOf=r=>(r.tags||[]).find(t=>MAIN.includes(t))||'';
-const autoPlan=(seed,avoid)=>{const R=rng(seed),days=weekDays().filter(d=>d>=today()),used=new Set(mealsIn(weekDays()).map(x=>x.r).filter(Boolean)),out=[];let prev='',veg=0;
-days.forEach(d=>{const sh=mealOf(d,'all'),pres=present(d);let slots=[];
-if(sh){if(!sh.r&&!sh.t)slots=['all']}
-else if(mem().some(m=>mealOf(d,m.id)))slots=pres.filter(id=>!mealOf(d,id));
-else slots=APT&&pres.length>=2?['all']:pres;
-const wd=(D(d).getDay()+6)%7<5;
-slots.forEach(w=>{const ids=w==='all'?pres:[w];let best=null,bs=-1e9;
-(S.recipes||[]).forEach(r=>{if(used.has(r.id)||!okFor(r,ids))return;let sc=r.health+R()*35;
-ids.forEach(id=>{if(rateOf(r,id)>0)sc+=25});if(mainOf(r)===prev)sc-=25;if(wd&&r.mins>40)sc-=15;if(mainOf(r)==='veggie'&&veg<2)sc+=8;if(avoid&&avoid.has(r.id))sc-=30;
-if(sc>bs){bs=sc;best=r}});
-if(best){used.add(best.id);prev=mainOf(best);if(prev==='veggie')veg++;out.push({d,w,r:best.id})}})});return out};
-const applyPlan=L=>{L.forEach(x=>setMeal(x.d,x.w,{r:x.r}));save()};
-const autoSheet=()=>openSheet('Woche automatisch planen',`<p class="mut">Plant alle freien Mahlzeiten ab heute – mit euren Vorlieben, Lieblingsgerichten, Abwesenheiten, abwechslungsreich und gesund. Schon Geplantes bleibt.</p>
-<div class="it"><span class="grow"><b>Zusammen essen, wenn beide da sind</b><div class="mut">Sonst plant jede Person für sich</div></span>${sw(APT,'apt','apt','Zusammen essen')}</div>
-<button class="btn p w" data-a="afull" style="margin-top:12px">⚡ Voll automatisch planen</button><button class="btn w" data-a="a3" style="margin-top:8px">🔀 3 Vorschläge zeigen</button>`,1);
-const varHtml=()=>AVAR.map((L,i)=>{const rs=L.map(x=>rec(x.r)),avg=rs.length?Math.round(rs.reduce((a,r)=>a+r.health,0)/rs.length):0;
-return`<section class="card"><div class="hd"><h3>Vorschlag ${i+1}</h3>${hBadge(avg)}</div>${L.map(x=>{const r=rec(x.r);return`<div class="it avr"><span class="dn sm">${wdS(x.d)}</span>${x.w==='all'?present(x.d).map(av).join(''):av(x.w)}<span class="grow">${esc(r.emoji)} ${esc(r.name)}</span></div>`}).join('')||empty('Alles schon geplant')}${L.length?`<button class="btn p w" data-a="apick" data-i="${i}" style="margin-top:10px">Diesen Plan übernehmen</button>`:''}</section>`}).join('');
+const ATOG={};
+const planDays=()=>weekDays().filter(d=>d>=today());
+const together=d=>{const sh=mealOf(d,'all');if(sh)return true;if(mem().some(m=>mealOf(d,m.id)))return false;return ATOG[d]!==false&&present(d).length>=2};
+const slotsOf=d=>{const sh=mealOf(d,'all'),pres=present(d);if(sh)return sh.r||sh.t?[]:['all'];if(together(d))return['all'];return pres.filter(id=>!mealOf(d,id))};
+const scoreR=(r,ids,ctx,R)=>{let sc=r.health+R()*35;ids.forEach(id=>{if(rateOf(r,id)>0)sc+=25});if(mainOf(r)===ctx.prev)sc-=25;if(ctx.wd&&r.mins>40)sc-=15;if(mainOf(r)==='veggie'&&ctx.veg<2)sc+=8;return sc};
+const cands=(d,w,n,seed,skip)=>{const R=rng(seed),ids=w==='all'?present(d):[w],used=new Set(mealsIn(weekDays()).map(x=>x.r).filter(Boolean)),pd=addD(d,-1),pm=(mealOf(pd,'all')||mealOf(pd,w)||{}).r;
+const ctx={prev:pm&&rec(pm)?mainOf(rec(pm)):'',wd:(D(d).getDay()+6)%7<5,veg:mealsIn(weekDays()).filter(x=>rec(x.r)&&mainOf(rec(x.r))==='veggie').length};
+return(S.recipes||[]).filter(r=>!/oats|müesli|toast|porridge|granola/i.test(r.name)&&!used.has(r.id)&&!(skip&&skip.has(r.id))&&okFor(r,ids)).map(r=>[scoreR(r,ids,ctx,R),r]).sort((a,b)=>b[0]-a[0]).map(x=>x[1]).reduce((o,r,i,L)=>{if(o.length<n&&!o.some(y=>mainOf(y)===mainOf(r)))o.push(r);if(i===L.length-1)L.forEach(z=>{if(o.length<n&&!o.includes(z))o.push(z)});return o},[])};
+const autoPlan=seed=>{const out=[];planDays().forEach((d,i)=>slotsOf(d).forEach((w,j)=>{const c=cands(d,w,1,seed+i*31+j);if(c[0]){setMeal(d,w,{r:c[0].id});out.push(1)}}));save();return out};
+const presHtml=()=>planDays().map(d=>{const sh=mealOf(d,'all'),fixed=!!sh||mem().some(m=>mealOf(d,m.id)),tg=together(d);
+return`<div class="prow"><span class="dn sm">${wdS(d)}<small>${D(d).getDate()}.</small></span><div class="grow pchips">${mem().map(m=>`<button class="chip sm${away(d,m.id)?' no':' here'}" data-a="apres" data-d="${d}" data-m="${m.id}">${av(m.id)} ${away(d,m.id)?'weg':'da'}</button>`).join('')}${present(d).length>=2?`<button class="chip sm" aria-pressed="${tg}" data-a="atog" data-d="${d}"${fixed?' disabled':''}>${tg?'🍽 zusammen':'getrennt'}</button>`:''}</div></div>`}).join('');
+const autoSheet=()=>{const ds=planDays();openSheet('Woche planen',ds.length?`<div class="day" style="margin-top:0">1 · Wer ist wann da?</div><p class="mut">Tippe auf eine Person, um sie für den Tag ab- oder anzumelden.</p>${presHtml()}
+<div class="day">2 · Planen</div><p class="mut">Nur freie Mahlzeiten werden geplant, schon Geplantes bleibt stehen.</p>
+<button class="btn p w" data-a="a3">🗓 Tag für Tag – je 3 Vorschläge</button><button class="btn w" data-a="afull" style="margin-top:8px">⚡ Alles automatisch planen</button>`:empty('Diese Woche ist vorbei – wechsle zur nächsten Woche.'),1)};
+let AQ=[],AI=0,ASEED=0,ASKIP=new Set();
+const stepSheet=()=>{while(AI<AQ.length&&!slotsOf(AQ[AI].d).includes(AQ[AI].w))AI++;
+if(AI>=AQ.length){close();ETAB='plan';render();toast('Woche geplant');return}
+const x=AQ[AI],C=cands(x.d,x.w,3,ASEED,ASKIP),who2=x.w==='all'?present(x.d).map(av).join('')+' Zusammen':av(x.w)+' '+esc(mName(x.w));
+openSheet(`${dayLbl(x.d)}`,`<div class="row" style="gap:8px;margin-bottom:6px"><span class="grow">${who2}</span><span class="mut">${AI+1} von ${AQ.length}</span></div><div class="sbar" style="margin-bottom:14px"><i style="width:${AI/AQ.length*100}%"></i></div>
+${C.map(r=>`<button class="card rcard" data-a="apk" data-r="${r.id}"><span class="remo">${esc(r.emoji)}</span><span class="grow"><b>${esc(r.name)}</b><span class="rmeta">${hBadge(r.health)}<span class="mut">⏱ ${r.mins} Min</span><span>${r.tags.map(tagE).join(' ')}</span></span><span class="mut rfit">${esc(regL(r.region))}</span></span></button>`).join('')||empty('Keine passenden Rezepte')}
+<div class="row" style="gap:8px"><button class="btn grow" data-a="arer">🔀 Andere</button><button class="btn grow" data-a="askp">Überspringen</button></div><button class="btn w ghost" style="margin-top:8px" data-a="aend">Fertig</button>`,1)};
+
 const setMeal=(d,w,o)=>{S.meals=S.meals||[];let x=mealOf(d,w);if(!o){if(x)S.meals=S.meals.filter(y=>y!==x);return}if(!x){x={id:uid(),date:d,who:w,by:who()};S.meals.push(x)}Object.assign(x,{r:'',t:''},o)};
 const recSheet=id=>{const r=rec(id);if(!r)return;openSheet(`${r.emoji} ${r.name}`,`<div class="rmeta" style="margin-bottom:10px">${hBadge(r.health)}<span class="mut">⏱ ${r.mins} Min</span>${r.tags.map(t=>`<span class="tg">${tagE(t)} ${(TAGS.find(x=>x[0]===t)||[])[1]||t}</span>`).join('')}</div>
 <div class="rate">${me()?`<button class="chip grow${rateOf(r,me().id)>0?' on':''}" data-a="rate" data-id="${r.id}" data-v="1">❤️ Lieblingsgericht</button><button class="chip grow${rateOf(r,me().id)<0?' bad':''}" data-a="rate" data-id="${r.id}" data-v="-1">👎 Mag ich nicht</button>`:''}</div>${mem().filter(m=>rateOf(r,m.id)&&(!me()||m.id!==me().id)).map(m=>`<p class="mut">${esc(m.name)}: ${rateOf(r,m.id)>0?'❤️ Lieblingsgericht':'👎 mag es nicht'}</p>`).join('')}<p class="mut">${esc(regL(r.region))}</p><p class="mut">Passt für: ${mem().filter(m=>okFor(r,[m.id])).map(m=>esc(m.name)).join(', ')||'niemanden'}</p>
@@ -125,10 +130,14 @@ rshop(el){const r=rec(el.dataset.id),open=S.items.filter(i=>!i.done).map(i=>i.te
 rtoday(el){const d=today(),w=mealOf(d,'all')||mem().every(m=>!mealOf(d,m.id))?'all':(me()||mem()[0]).id;setMeal(d,w,{r:el.dataset.id});save();close();ETAB='plan';EWEEK=0;render();toast('Für heute geplant')},
 rreg(el){RREG=el.dataset.id;render()},
 rate(el){const r=rec(el.dataset.id),id=me()&&me().id;if(!r||!id)return;const v=+el.dataset.v;r.rate=Object.assign({},r.rate);if(r.rate[id]===v)delete r.rate[id];else r.rate[id]=v;save();render();recSheet(r.id)},
-auto(){autoSheet()},apt(){APT=!APT;autoSheet()},
-afull(){const L=autoPlan(Date.now());close();if(!L.length){toast('Alles schon geplant');return}applyPlan(L);ETAB='plan';render();toast(L.length+' Mahlzeiten geplant')},
-a3(){const base=Date.now(),av2=new Set();AVAR=[0,1,2].map(i=>{const L=autoPlan(base+i*7919,av2);L.forEach(x=>av2.add(x.r));return L});openSheet('3 Vorschläge',varHtml(),1)},
-apick(el){const L=AVAR[+el.dataset.i]||[];close();applyPlan(L);render();toast('Vorschlag '+(+el.dataset.i+1)+' übernommen')},
+auto(){autoSheet()},
+apres(el){const{d,m}=el.dataset;S.away=S.away||[];const k=S.away.findIndex(a=>a.date===d&&a.m===m);if(k>=0)S.away.splice(k,1);else S.away.push({id:uid(),date:d,m});save();render();autoSheet()},
+atog(el){const d=el.dataset.d;ATOG[d]=!together(d);autoSheet()},
+afull(){const L=autoPlan(Date.now());close();ETAB='plan';render();toast(L.length?L.length+' Mahlzeiten geplant':'Alles schon geplant')},
+a3(){AQ=[];planDays().forEach(d=>slotsOf(d).forEach(w=>AQ.push({d,w})));AI=0;ASEED=Date.now();ASKIP=new Set();if(!AQ.length){close();toast('Alles schon geplant');return}stepSheet()},
+apk(el){const x=AQ[AI];setMeal(x.d,x.w,{r:el.dataset.r});save();render();AI++;ASKIP=new Set();stepSheet()},
+arer(){cands(AQ[AI].d,AQ[AI].w,3,ASEED,ASKIP).forEach(r=>ASKIP.add(r.id));ASEED++;stepSheet()},
+askp(){AI++;ASKIP=new Set();stepSheet()},aend(){close();ETAB='plan';render()},
 rdel(el){const id=el.dataset.id;close();del(()=>{S.recipes=S.recipes.filter(r=>r.id!==id);if(RSEED.some(b=>b.id===id))S.recDel=(S.recDel||[]).concat(id)},'Rezept gelöscht')},
 step(el){el.classList.toggle('done')},
 prefi(el){const m=mem().find(x=>x.id===el.dataset.m),w=el.dataset.id;m.noi=m.noi||[];m.noi=m.noi.includes(w)?m.noi.filter(x=>x!==w):m.noi.concat(w);save();render()},
@@ -275,7 +284,7 @@ return`<section class="card"><div class="hd"><h3>Diese Woche erledigt</h3></div>
 /* ---- Haptik ---- */
 const hap=k=>{try{window.haptic&&haptic(k)}catch(e){}};
 const HK={tas:'select',tick:'medium',task:'medium',dev:'medium',vote:'medium',temp:'select',theme:'select',list:'select',wtog:'select',wmove:'select',istat:'select',
-scene:'success',mset:'success',rtoday:'success',eshop:'success',rshop:'success',pref:'select',rreg:'select',rate:'success',auto:'medium',apt:'select',afull:'success',a3:'medium',apick:'success',prefi:'select',prefadd:'success',step:'select',etab:'select',rfor:'select',rfil:'select',ewk:'select',mtog:'select',maway:'select',back:'light',rdel:'warn',water:'success',donem:'success',iam:'success',delitem:'warn',delt:'warn',delev:'warn',delidea:'warn',dellist:'warn',delm:'warn',delp:'warn',clear:'warn',undo:'medium'};
+scene:'success',mset:'success',rtoday:'success',eshop:'success',rshop:'success',pref:'select',rreg:'select',rate:'success',auto:'medium',apres:'select',atog:'select',afull:'success',a3:'medium',apk:'success',arer:'select',askp:'light',prefi:'select',prefadd:'success',step:'select',etab:'select',rfor:'select',rfil:'select',ewk:'select',mtog:'select',maway:'select',back:'light',rdel:'warn',water:'success',donem:'success',iam:'success',delitem:'warn',delt:'warn',delev:'warn',delidea:'warn',dellist:'warn',delm:'warn',delp:'warn',clear:'warn',undo:'medium'};
 const TABS=['uebersicht','essen','steuerung'],MORE=['einkauf','termine','aufgaben','pflanzen','wartung','wuensche'];
 const QUICK=[['item','Einkauf','cart'],['event','Termin','cal'],['task','Aufgabe','list'],['plant','Pflanze','leaf'],['maint','Wartung','wr'],['idea','Wunsch','idea'],['recipe','Rezept','meal']];
 const IST={neu:'Neu',geplant:'Geplant',fertig:'Fertig'},NAME='forestHome.name',VOTED='forestHome.voted';
