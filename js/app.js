@@ -122,6 +122,10 @@ const setLayout=l=>{try{localStorage.setItem(LAYOUT,JSON.stringify(l))}catch(e){
 const dashSheet=()=>{const l=layout();openSheet('Übersicht anpassen',`<p class="mut">Gilt nur für dieses Gerät – so kann z. B. das Home-Assistant-Tablet anders aussehen als dein Handy.</p>`+l.order.map((id,i)=>{const w=WIDGETS.find(x=>x.id===id);return`<div class="it"><span class="grow"><b>${w.t}</b></span><button class="ib" data-a="wmove" data-id="${id}" data-v="-1" aria-label="${w.t} nach oben"${i?'':' disabled'}>${ic('up')}</button><button class="ib" data-a="wmove" data-id="${id}" data-v="1" aria-label="${w.t} nach unten"${i<l.order.length-1?'':' disabled'}><span style="display:inline-flex;transform:rotate(180deg)">${ic('up')}</span></button>${sw(!l.hidden.includes(id),'wtog',id,w.t+' anzeigen')}</div>`}).join(''),1)};
 let SENS=null,SCN=[];
 const loadSens=()=>Promise.resolve().then(()=>homeApi.sensors&&homeApi.sensors()).then(r=>{if(r){SENS=r;if(cur==='uebersicht'&&$('#sh').hidden)render()}}).catch(()=>{});
+/* ---- Haptik ---- */
+const hap=k=>{try{window.haptic&&haptic(k)}catch(e){}};
+const HK={tick:'medium',task:'medium',dev:'medium',vote:'medium',temp:'select',theme:'select',list:'select',wtog:'select',wmove:'select',istat:'select',
+scene:'success',water:'success',donem:'success',iam:'success',delitem:'warn',delt:'warn',delev:'warn',delidea:'warn',dellist:'warn',delm:'warn',delp:'warn',clear:'warn',undo:'medium'};
 const TABS=['uebersicht','einkauf','termine','steuerung'],MORE=['wartung','pflanzen','aufgaben','wuensche'];
 const QUICK=[['item','Einkauf','cart'],['event','Termin','cal'],['task','Aufgabe','list'],['plant','Pflanze','leaf'],['maint','Wartung','wr'],['idea','Wunsch','idea']];
 const IST={neu:'Neu',geplant:'Geplant',fertig:'Fertig'},NAME='forestHome.name',VOTED='forestHome.voted';
@@ -159,7 +163,7 @@ const a=$('#ha');a.hidden=!m.add;a.innerHTML=ic('plus');
 $('#app').innerHTML=m.render()+`<p class="foot">${window.HomeSync&&HomeSync.configured()?'Gemeinsame Daten – synchronisiert':'Beispieldaten – alles wird lokal auf diesem Gerät gespeichert'} · Version ${esc(window.APP_VERSION||'?')}</p>`;
 $('#nav').innerHTML=TABS.map(id=>{const x=modules.find(y=>y.id===id);return`<a href="#${id}"${cur===id?' aria-current="page"':''}>${ic(x.icon)}${x.title}</a>`}).join('')+`<button data-a="more"${MORE.includes(cur)?' aria-current="page"':''}>${ic('more')}Mehr</button>`;
 if(last!==cur){scrollTo(0,0);last=cur}};
-const go=()=>{cur=route();render()};
+const go=()=>{const prev=cur;cur=route();render();if(prev!==cur){const a=$('#app');a.classList.remove('enter');void a.offsetWidth;a.classList.add('enter');window.scrollTo(0,0)}};
 /* ---- Gemeinsam nutzen ---- */
 const shareHtml=()=>{const H=window.HomeSync;if(!H||!H.configured())return`<div class="day">Gemeinsam nutzen</div><p class="mut">Noch nicht eingerichtet – Daten bleiben auf diesem Gerät.</p>`;
 return`<div class="day">Gemeinsam nutzen</div><p class="mut">Status: <span id="syncst">${esc(H.status())}</span>. Wer den Einladungslink öffnet, sieht dieselben Listen, Termine und Aufgaben.</p><button class="btn p w" data-a="invite">Einladungslink teilen</button>`};
@@ -167,7 +171,7 @@ return`<div class="day">Gemeinsam nutzen</div><p class="mut">Status: <span id="s
 const A={
 add(){const m=modules.find(x=>x.id===cur);if(m.add==='quick')openSheet('Hinzufügen',QUICK.map(q=>`<button class="ml" data-a="qa" data-id="${q[0]}">${ic(q[2])}${q[1]}</button>`).join(''));else if(m.add)form(m.add)},
 qa(el){form(el.dataset.id)},close,undo(){toast.u&&toast.u();$('#tw').innerHTML=''},
-more(){openSheet('Mehr',MORE.map(id=>{const x=modules.find(y=>y.id===id);return`<a class="ml" href="#${id}">${ic(x.icon)}${x.title}</a>`}).join('')+`<div class="day">Personen</div><p class="mut">Du bist <b>${esc(who()||'noch niemand')}</b>. Im Haushalt: ${(S.members||[]).map(m=>esc(m.name)+' ('+(ROLES[m.role]||m.role)+')').join(', ')}</p><button class="btn w" data-a="whoami">Person wechseln</button>${shareHtml()}<div class="day">Darstellung</div><div class="row">${[['auto','Auto'],['light','Hell'],['dark','Dunkel']].map(t=>`<button class="chip grow" aria-pressed="${S.theme===t[0]}" data-a="theme" data-id="${t[0]}">${t[1]}</button>`).join('')}</div><p class="mut" style="text-align:center;margin-top:18px">Forest Wohnung · Version ${esc(window.APP_VERSION||'?')} (${esc(window.APP_BUILD||'')})</p>`)},
+more(){openSheet('Mehr',MORE.map(id=>{const x=modules.find(y=>y.id===id);return`<a class="ml" href="#${id}">${ic(x.icon)}${x.title}</a>`}).join('')+`<div class="day">Personen</div><p class="mut">Du bist <b>${esc(who()||'noch niemand')}</b>. Im Haushalt: ${(S.members||[]).map(m=>esc(m.name)+' ('+(ROLES[m.role]||m.role)+')').join(', ')}</p><button class="btn w" data-a="whoami">Person wechseln</button>${shareHtml()}<div class="day">Darstellung</div><div class="row">${[['auto','Auto'],['light','Hell'],['dark','Dunkel']].map(t=>`<button class="chip grow" aria-pressed="${S.theme===t[0]}" data-a="theme" data-id="${t[0]}">${t[1]}</button>`).join('')}</div><div class="it" style="margin-top:10px"><span class="grow"><b>Haptisches Feedback</b><div class="mut">Vibration beim Tippen</div></span>${sw(!window.haptic||haptic.enabled(),'haptoggle','hap','Haptisches Feedback')}</div><p class="mut" style="text-align:center;margin-top:18px">Forest Wohnung · Version ${esc(window.APP_VERSION||'?')} (${esc(window.APP_BUILD||'')})</p>`)},
 theme(el){S.theme=el.dataset.id;theme();save();A.more()},
 invite(){const l=HomeSync.inviteLink();const ok=()=>toast('Einladungslink kopiert');
 if(navigator.share)navigator.share({title:'Forest Wohnung',text:'Unsere Wohnungs-App',url:l}).catch(()=>{});
@@ -191,6 +195,7 @@ water(el){const p=S.plants.find(x=>x.id===el.dataset.id);p.last=today();p.lastBy
 task(el){const t=S.tasks.find(x=>x.id===el.dataset.id);t.done=isDone(t)?'':today();t.doneBy=t.done?who():'';save();render()},
 iam(el){try{localStorage.setItem(ME,el.dataset.id)}catch(e){}close();render();toast('Hallo '+who()+'!')},whoami(){pickWho()},
 dash(){dashSheet()},
+haptoggle(){if(window.haptic){haptic.set(!haptic.enabled());if(haptic.enabled())haptic('success')}A.more()},
 wtog(el){const l=layout(),id=el.dataset.id;l.hidden=l.hidden.includes(id)?l.hidden.filter(x=>x!==id):l.hidden.concat(id);setLayout(l);dashSheet();render()},
 wmove(el){const l=layout(),i=l.order.indexOf(el.dataset.id),j=i+ +el.dataset.v;if(j<0||j>=l.order.length)return;[l.order[i],l.order[j]]=[l.order[j],l.order[i]];setLayout(l);dashSheet();render()},
 async scene(el){let r;try{r=await homeApi.scene(el.dataset.id,S.devices)}catch(e){r={ok:false,msg:'Steuerung nicht erreichbar'}}
@@ -201,17 +206,18 @@ temp(el){const d=dev(el.dataset.id);act(d.id,'temp',d.target+ +el.dataset.v);ren
 const theme=()=>{S.theme==='auto'?document.documentElement.removeAttribute('data-theme'):document.documentElement.dataset.theme=S.theme};
 document.addEventListener('click',e=>{
 if(e.target.closest('#sb a')){close();return}
-const el=e.target.closest('[data-a]');if(el&&A[el.dataset.a])A[el.dataset.a](el)});
+if(e.target.closest('nav a'))hap('select');
+const el=e.target.closest('[data-a]');if(el&&A[el.dataset.a]){if(!el.disabled)hap(HK[el.dataset.a]||'light');A[el.dataset.a](el)}});
 document.addEventListener('submit',e=>{
-e.preventDefault();const f=e.target,k=f.dataset.form;if(!F[k])return;
+e.preventDefault();const f=e.target,k=f.dataset.form;if(!F[k])return;hap('success');
 const d=Object.fromEntries(new FormData(f));
 if(F[k].f.some(x=>x[4]&&!String(d[x[0]]||'').trim()))return;
 F[k].ok(d);save();close();render()});
 document.addEventListener('input',e=>{const r=e.target.closest('[data-r]');if(r){const v=r.closest('.it').querySelector('.rv');if(v)v.textContent=r.value}});
-document.addEventListener('change',e=>{const r=e.target.closest('[data-r]');if(r){act(r.dataset.id,r.dataset.r,r.value);render()}});
+document.addEventListener('change',e=>{const r=e.target.closest('[data-r]');if(r){hap('select');act(r.dataset.id,r.dataset.r,r.value);render()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sh').hidden)close()});
 window.addEventListener('hashchange',go);
-theme();go();
+theme();go();document.querySelector('#app').classList.add('enter');
 Promise.resolve().then(()=>homeApi.scenes&&homeApi.scenes()).then(r=>{SCN=r||[];if(cur==='uebersicht')render()}).catch(()=>{});
 loadSens();setInterval(loadSens,30000);
 if(!me())setTimeout(()=>{if(!me()&&$('#sh').hidden)pickWho()},1200);
@@ -220,6 +226,6 @@ if(!me())setTimeout(()=>{if(!me()&&$('#sh').hidden)pickWho()},1200);
 pn.addEventListener('touchstart',e=>{if(pn.scrollTop>0&&!e.target.closest('.grab,h2'))return;y0=e.touches[0].clientY;dy=0;pn.style.transition='none'},{passive:true});
 pn.addEventListener('touchmove',e=>{if(y0===null)return;dy=e.touches[0].clientY-y0;if(dy>0){pn.style.transform=`translateY(${dy}px)`;if(e.cancelable)e.preventDefault()}else{y0=null;pn.style.transform=''}},{passive:false});
 pn.addEventListener('touchend',()=>{if(y0===null)return;y0=null;pn.style.transition='transform .2s ease-out';
-if(dy>90){pn.style.transform='translateY(100%)';setTimeout(()=>{close();pn.style.transform='';pn.style.transition=''},200)}else pn.style.transform=''})}
+if(dy>90){hap('light');pn.style.transform='translateY(100%)';setTimeout(()=>{close();pn.style.transform='';pn.style.transition=''},200)}else pn.style.transform=''})}
 if(window.HomeSync){HomeSync.start(()=>{if(!S.lists.some(l=>l.id===S.cur)&&S.lists[0])S.cur=S.lists[0].id;store();render()},()=>S);HomeSync.onStatus(()=>{const x=$('#syncst');if(x)x.textContent=HomeSync.status()})}
 }
