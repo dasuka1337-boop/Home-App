@@ -151,3 +151,11 @@ Einmalige Einrichtung unter **Settings → Secrets and variables → Actions**:
 (`TZ_NAME`). Auf dem iPhone funktionieren Benachrichtigungen nur, wenn die App über
 „Zum Home-Bildschirm“ installiert ist (iOS 16.4+). Hinweis: GitHub pausiert geplante
 Workflows nach 60 Tagen ohne Commits – dann einmal unter *Actions* wieder aktivieren.
+
+## Essen (ab 1.0.0)
+- **Startseite als Kachel-Menü**: große Kacheln für alle Bereiche, unten nur noch Übersicht · Essen · Steuerung. Zahnrad oben = Einstellungen.
+- **Essensplan** pro Woche: zusammen oder getrennt essen, Abwesenheit pro Person und Tag („weg“).
+- **Rezepte** mit Filtern (für beide / pro Person, gesund, schnell, veggie, Hähnchen, Fisch, Suche) und Gesund-Wert.
+- **Vorlieben**: pro Person abhaken, was sie nicht möchte (z. B. Rind, Schwein). Rezepte für „beide“ berücksichtigen alle.
+- **Einkaufsliste**: Zutaten der geplanten Woche oder eines Rezepts mit einem Tipp auf die erste Liste.
+- Gemeinsame Daten: `recipes`, `meals`, `away` (synchronisiert wie alle anderen Listen).

@@ -11,7 +11,7 @@
 window.HomeSync = (function () {
   const cfg = (window.HOME_CONFIG || {}).sync || {};
   const LOCAL_ONLY = ['cur', 'theme'];           // pro Gerät, wird nicht geteilt
-  const COLLS = ['lists', 'items', 'events', 'maint', 'plants', 'tasks', 'ideas', 'members', 'devices', 'history'];
+  const COLLS = ['lists', 'items', 'events', 'maint', 'plants', 'tasks', 'ideas', 'members', 'devices', 'history', 'recipes', 'meals', 'away'];
   const META = '_meta';                          // alles andere (z. B. Protokoll) als Ganzes
   const CODE_KEY = 'forestHome.household';
   const LS = k => 'forestHome.sync.' + k;
