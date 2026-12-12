@@ -16,8 +16,98 @@ rc:'M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6',more:'M5 12h.01M12 12h.01M19 1
 leaf:'M5 19c0-8 5-14 15-14 0 10-6 15-14 15M5 19l8-8',list:'M4 6l2 2 3-3M12 7h8M4 14l2 2 3-3M12 15h8',user:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21c0-4 4-6 8-6s8 2 8 6',sliders:'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M16 4v4M10 10v4M18 16v4',sun:'M12 4V2M12 22v-2M4 12H2M22 12h-2M5.6 5.6 4.2 4.2M19.8 19.8l-1.4-1.4M5.6 18.4l-1.4 1.4M19.8 4.2l-1.4 1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8',moon:'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5',film:'M4 4h16v16H4zM8 4v16M16 4v16M4 9h4M4 15h4M16 9h4M16 15h4',power:'M12 3v9M6.3 7.3a8 8 0 1 0 11.4 0',idea:'M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3',up:'M12 19V5M5 12l7-7 7 7',plus:'M12 5v14M5 12h14',minus:'M5 12h14',
 trash:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',bulb:'M9 18h6M10 21h4M12 3a6 6 0 00-4 10c1 1 1 2 1 3h6c0-1 0-2 1-3a6 6 0 00-4-10z',
 lock:'M6 11h12v9H6zM8 11V8a4 4 0 018 0v3',blind:'M4 4h16M6 8h12M6 12h12M6 16h12M12 16v4',therm:'M10 14V5a2 2 0 014 0v9a4 4 0 11-4 0z',
-chk:'M4 12l5 5L20 6',drop:'M12 3s6 7 6 11a6 6 0 01-12 0c0-4 6-11 6-11z',info:'M12 8h.01M11 12h1v5h1M3 12a9 9 0 1018 0 9 9 0 10-18 0'};
+chk:'M4 12l5 5L20 6',meal:'M7 3v8M4 3v5a3 3 0 006 0V3M7 11v10M17 21V3c-2 1-3 4-3 8h3',gear:'M12 15a3 3 0 100-6 3 3 0 000 6M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z',back:'M15 5l-7 7 7 7',drop:'M12 3s6 7 6 11a6 6 0 01-12 0c0-4 6-11 6-11z',info:'M12 8h.01M11 12h1v5h1M3 12a9 9 0 1018 0 9 9 0 10-18 0'};
 const ic=n=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
+/* ==== Essen: Wochenplan, Rezepte, Vorlieben ==== */
+const TAGS=[['huhn','Hähnchen','🐔'],['speck','Speck','🥓'],['rind','Rind','🐄'],['schwein','Schwein','🐖'],['lamm','Lamm','🐑'],['fisch','Fisch','🐟'],['meer','Meeresfrüchte','🦐'],['veggie','Vegetarisch','🥦'],['scharf','Scharf','🌶️'],['laktose','Milchprodukte','🧀'],['gluten','Gluten','🌾'],['nuss','Nüsse','🥜']];
+const tagE=t=>(TAGS.find(x=>x[0]===t)||[])[2]||'';
+const RSEED=[
+['r1','Hähnchen-Curry mit Gemüse','🍛',['huhn','scharf'],30,85,['400 g Hähnchenbrust','1 Dose Kokosmilch','2 Paprika','1 Zucchini','2 EL Currypaste','200 g Reis']],
+['r2','Ofengemüse mit Feta','🥕',['veggie','laktose'],40,82,['600 g Kartoffeln','2 Paprika','1 Zucchini','200 g Feta','1 Zwiebel']],
+['r3','Spaghetti Carbonara','🍝',['speck','laktose','gluten'],25,45,['400 g Spaghetti','150 g Speck','3 Eier','80 g Parmesan']],
+['r4','Chili con Carne','🌶️',['rind','scharf'],45,60,['500 g Rinderhack','1 Dose Kidneybohnen','1 Dose Mais','1 Dose Tomaten','1 Zwiebel']],
+['r5','Lachs mit Brokkoli & Quinoa','🐟',['fisch'],25,92,['2 Lachsfilets','1 Brokkoli','150 g Quinoa','1 Zitrone']],
+['r6','Hähnchen-Bowl','🥗',['huhn'],25,90,['300 g Hähnchenbrust','150 g Reis','1 Avocado','1 Gurke','150 g Edamame']],
+['r7','Linsen-Dal mit Spinat','🥘',['veggie','scharf'],35,88,['250 g rote Linsen','1 Dose Tomaten','1 Dose Kokosmilch','200 g Spinat','1 Zwiebel']],
+['r8','Schweinegeschnetzeltes','🍖',['schwein','laktose','gluten'],30,50,['500 g Schweinefilet','250 g Champignons','200 ml Sahne','400 g Spätzle']],
+['r9','Gemüse-Omelett','🍳',['veggie','laktose'],15,78,['4 Eier','1 Paprika','100 g Spinat','50 g Käse']],
+['r10','Hähnchen-Wraps','🌯',['huhn','gluten','laktose'],20,72,['300 g Hähnchenbrust','4 Wraps','1 Salat','2 Tomaten','150 g Joghurt']],
+['r11','Flammkuchen mit Speck','🥓',['speck','laktose','gluten'],25,40,['1 Flammkuchenteig','200 g Schmand','100 g Speckwürfel','2 Zwiebeln']],
+['r12','Gemüsesuppe','🍲',['veggie'],40,90,['3 Karotten','1 Lauch','3 Kartoffeln','1 Sellerie','1 L Gemüsebrühe']],
+['r13','Hähnchen mit Süßkartoffel','🍠',['huhn'],35,88,['400 g Hähnchenbrust','2 Süßkartoffeln','1 Brokkoli','1 Zitrone']],
+['r14','Thai-Garnelen-Pfanne','🦐',['meer','scharf'],20,80,['300 g Garnelen','200 g Reisnudeln','1 Pak Choi','1 Limette','2 EL Sojasauce']]
+].map(r=>({id:r[0],name:r[1],emoji:r[2],tags:r[3],mins:r[4],health:r[5],ing:r[6]}));
+let ETAB='plan',EWEEK=0,RFOR='all',RQ='',RFIL='';
+const mem=()=>S.members||[];
+const okFor=(r,ids)=>ids.every(id=>{const m=mem().find(x=>x.id===id);return!m||!(r.tags||[]).some(t=>(m.no||[]).includes(t))});
+const rec=id=>(S.recipes||[]).find(r=>r.id===id);
+const away=(d,m)=>(S.away||[]).some(a=>a.date===d&&a.m===m);
+const mealOf=(d,w)=>(S.meals||[]).find(x=>x.date===d&&x.who===w);
+const present=d=>mem().filter(m=>!away(d,m.id)).map(m=>m.id);
+const av=id=>{const i=mem().findIndex(m=>m.id===id),m=mem()[i];return m?`<span class="av av${i%4}" title="${esc(m.name)}">${esc(m.name[0])}</span>`:''};
+const hBadge=h=>h==null?'':`<span class="hb2 ${h>=80?'g':h>=60?'m':'l'}">♥ ${h}</span>`;
+const mealTxt=x=>{const r=x&&rec(x.r);return r?`${r.emoji} <b>${esc(r.name)}</b>`:x&&x.t?`<b>${esc(x.t)}</b>`:''};
+const weekDays=()=>{const s=addD(wk(today()),EWEEK*7);return[0,1,2,3,4,5,6].map(i=>addD(s,i))};
+const wdS=d=>D(d).toLocaleDateString('de-DE',{weekday:'short'}).replace('.','').toUpperCase();
+const mealsIn=days=>(S.meals||[]).filter(x=>days.includes(x.date));
+const essPlan=()=>{const days=weekDays(),t=today();
+const kw=(()=>{const d=D(days[3]),y=new Date(d.getFullYear(),0,4);return 1+Math.round(((d-y)/864e5-3+(y.getDay()+6)%7)/7)})();
+const rows=days.map(d=>{const sh=mealOf(d,'all'),pres=present(d);let inner;
+if(sh)inner=`<button class="meal" data-a="mpick" data-d="${d}" data-w="all">${pres.map(av).join('')}<div class="mt">${mealTxt(sh)||'<span class="mut">zusammen – noch offen</span>'}</div>${sh.r?hBadge(rec(sh.r)?.health):''}</button>`;
+else inner=`<div class="split">${mem().map(m=>{if(away(d,m.id))return`<button class="meal away" data-a="mpick" data-d="${d}" data-w="${m.id}">${av(m.id)}<div class="mt mut">weg</div></button>`;
+const x=mealOf(d,m.id);return`<button class="meal${x?'':' empty'}" data-a="mpick" data-d="${d}" data-w="${m.id}">${av(m.id)}<div class="mt">${mealTxt(x)||'<span class="mut">＋ planen</span>'}</div></button>`}).join('')}</div>`;
+return`<div class="mday${d===t?' today':''}"><div class="dn">${wdS(d)}<small>${D(d).getDate()}.</small></div>${inner}</div>`}).join('');
+const ms=mealsIn(days),rs=ms.map(x=>rec(x.r)).filter(Boolean),avg=rs.length?Math.round(rs.reduce((a,r)=>a+r.health,0)/rs.length):0,veg=rs.filter(r=>r.tags.includes('veggie')).length;
+const need=shopNeed(days);
+return`<div class="wnav"><button class="ib" data-a="ewk" data-v="-1" aria-label="Vorige Woche">‹</button><b>${EWEEK===0?'Diese Woche':EWEEK===1?'Nächste Woche':'KW '+kw}</b><span class="mut">KW ${kw}</span><button class="ib" data-a="ewk" data-v="1" aria-label="Nächste Woche">›</button></div>
+<section class="card">${rows}</section>
+<section class="card"><div class="hd"><h3>Gesund-Bilanz</h3><span class="mut">${rs.length} Rezepte geplant</span></div>
+<div class="hrow"><div class="hring" style="--p:${avg}"><b>${rs.length?avg:'–'}</b></div><div class="grow mut">${!rs.length?'Plane Rezepte, dann siehst du hier, wie ausgewogen eure Woche ist.':avg>=80?'Top! Sehr ausgewogene Woche.':avg>=65?'Gut – noch 1–2 Gemüsegerichte und es wird top.':'Eher deftig – wie wäre es mit '+esc((S.recipes||[]).filter(r=>r.health>=85).slice(0,2).map(r=>r.name).join(' oder '))+'?'}<br>🥦 ${veg}× vegetarisch</div></div></section>
+${need.length?`<button class="btn p w" data-a="eshop">${ic('cart')}${need.length} Zutaten auf die Einkaufsliste</button>`:rs.length?`<p class="mut" style="text-align:center">✓ Alle Zutaten der Woche stehen auf der Einkaufsliste</p>`:''}`};
+const splitIng=s=>{const m=String(s).match(/^([\d.,/½¼]+\s*(?:g|kg|ml|l|L|EL|TL|Dose[n]?|Stk|Pck|Bund)?)\s+(.+)$/);return m?{q:m[1],n:m[2]}:{q:'',n:String(s)}};
+const shopNeed=days=>{const open=S.items.filter(i=>!i.done).map(i=>i.text.toLowerCase()),seen=new Set(),out=[];
+mealsIn(days).forEach(x=>{const r=rec(x.r);if(r&&x.date>=today())(r.ing||[]).forEach(s=>{const g=splitIng(s),k=g.n.toLowerCase();if(!seen.has(k)&&!open.includes(k)){seen.add(k);out.push({...g,r:r.name})}})});return out};
+const essRez=()=>{const L=(S.recipes||[]).filter(r=>(RFOR==='all'?okFor(r,mem().map(m=>m.id)):RFOR==='any'?true:okFor(r,[RFOR]))&&(!RFIL||(RFIL==='fit'?r.health>=80:RFIL==='fast'?r.mins<=25:r.tags.includes(RFIL)))).sort((a,b)=>b.health-a.health);
+return`<div class="chips">${[['all','Für beide']].concat(mem().map(m=>[m.id,'Für '+m.name]),[['any','Alle Rezepte']]).map(c=>`<button class="chip" aria-pressed="${RFOR===c[0]}" data-a="rfor" data-id="${c[0]}">${esc(c[1])}</button>`).join('')}</div>
+<div class="chips">${[['','Alle'],['fit','♥ Gesund'],['fast','⏱ Schnell'],['veggie','🥦 Veggie'],['huhn','🐔 Hähnchen'],['fisch','🐟 Fisch']].map(c=>`<button class="chip sm" aria-pressed="${RFIL===c[0]}" data-a="rfil" data-id="${c[0]}">${c[1]}</button>`).join('')}</div>
+<input class="srch" id="rsearch" type="search" placeholder="Rezept suchen …" value="${esc(RQ)}" autocomplete="off">
+<div id="rlist">${L.map(r=>`<button class="card rcard" data-a="ropen" data-id="${r.id}" data-n="${esc(r.name.toLowerCase())}"><span class="remo">${esc(r.emoji||'🍽')}</span><span class="grow"><b>${esc(r.name)}</b><span class="rmeta">${hBadge(r.health)}<span class="mut">⏱ ${r.mins} Min</span><span>${r.tags.map(tagE).join(' ')}</span></span><span class="mut rfit">passt: ${mem().filter(m=>okFor(r,[m.id])).map(m=>esc(m.name)).join(', ')||'niemandem'}</span></span></button>`).join('')||`<section class="card">${empty('Keine passenden Rezepte')}</section>`}</div>`};
+const essPref=()=>mem().map(m=>`<section class="card"><div class="hd"><h3>${av(m.id)} ${esc(m.name)} möchte nicht …</h3></div><div class="chips wrap">${TAGS.map(t=>`<button class="chip sm ${(m.no||[]).includes(t[0])?'no':''}" data-a="pref" data-m="${m.id}" data-id="${t[0]}">${t[2]} ${t[1]}</button>`).join('')}</div><p class="mut">Durchgestrichen = wird bei Rezepten für ${esc(m.name)} ausgeblendet.</p></section>`).join('')+`<p class="mut" style="text-align:center">Rezepte für „beide“ berücksichtigen die Vorlieben von allen.</p>`;
+const essen=()=>`<div class="seg2">${[['plan','Plan'],['rez','Rezepte'],['pref','Vorlieben']].map(t=>`<button aria-pressed="${ETAB===t[0]}" data-a="etab" data-id="${t[0]}">${t[1]}</button>`).join('')}</div>`+(ETAB==='rez'?essRez():ETAB==='pref'?essPref():essPlan());
+const mealSheet=(d,w)=>{const isAll=w==='all',m=mem().find(x=>x.id===w),x=mealOf(d,w),ids=isAll?present(d):[w];
+const L=(S.recipes||[]).filter(r=>okFor(r,ids)).sort((a,b)=>b.health-a.health);
+openSheet(`${dayLbl(d)} · ${isAll?'Zusammen':esc(m?m.name:'')}`,
+`<div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px"><button class="chip" aria-pressed="${isAll}" data-a="mtog" data-d="${d}">${isAll?'✓ Zusammen essen':'Zusammen essen'}</button>${mem().map(p=>`<button class="chip ${away(d,p.id)?'no':''}" data-a="maway" data-d="${d}" data-m="${p.id}" data-w="${w}">${esc(p.name)} ${away(d,p.id)?'ist weg':'da'}</button>`).join('')}</div>
+<label class="fld">Eigenes Gericht / Notiz<input id="mfree" type="text" maxlength="80" value="${esc(x&&!x.r?x.t:'')}" placeholder="z. B. Reste, Pizza, Kantine" autocomplete="off"></label>
+<div class="row" style="gap:8px"><button class="btn p grow" data-a="mfree" data-d="${d}" data-w="${w}">Speichern</button>${x?`<button class="btn grow" data-a="mclr" data-d="${d}" data-w="${w}">Leeren</button>`:''}</div>
+<div class="day">Passende Rezepte (${L.length})</div>${L.map(r=>`<button class="ml rpick${x&&x.r===r.id?' sel':''}" data-a="mset" data-d="${d}" data-w="${w}" data-r="${r.id}"><span class="remo sm">${esc(r.emoji)}</span><span class="grow">${esc(r.name)}<span class="rmeta">${hBadge(r.health)}<span class="mut">⏱ ${r.mins}</span></span></span></button>`).join('')}`,1)};
+const setMeal=(d,w,o)=>{S.meals=S.meals||[];let x=mealOf(d,w);if(!o){if(x)S.meals=S.meals.filter(y=>y!==x);return}if(!x){x={id:uid(),date:d,who:w,by:who()};S.meals.push(x)}Object.assign(x,{r:'',t:''},o)};
+const recSheet=id=>{const r=rec(id);if(!r)return;openSheet(`${r.emoji} ${r.name}`,`<div class="rmeta" style="margin-bottom:10px">${hBadge(r.health)}<span class="mut">⏱ ${r.mins} Min</span>${r.tags.map(t=>`<span class="tg">${tagE(t)} ${(TAGS.find(x=>x[0]===t)||[])[1]||t}</span>`).join('')}</div>
+<p class="mut">Passt für: ${mem().filter(m=>okFor(r,[m.id])).map(m=>esc(m.name)).join(', ')||'niemanden'}</p>
+<div class="day">Zutaten</div><ul class="ing">${(r.ing||[]).map(s=>{const g=splitIng(s);return`<li><span>${esc(g.n)}</span><span class="mut">${esc(g.q)}</span></li>`}).join('')}</ul>
+<div class="row" style="gap:8px;margin-top:12px"><button class="btn p grow" data-a="rtoday" data-id="${r.id}">Heute kochen</button><button class="btn grow" data-a="rshop" data-id="${r.id}">${ic('cart')}Einkaufen</button></div>
+<button class="btn w ghost" style="margin-top:10px" data-a="rdel" data-id="${r.id}">Rezept löschen</button>`,1)};
+document.addEventListener('input',e=>{if(e.target.id==='rsearch'){RQ=e.target.value.toLowerCase();document.querySelectorAll('#rlist .rcard').forEach(c=>c.hidden=!!RQ&&!c.dataset.n.includes(RQ))}});
+const addIngs=(list,label)=>{const L=S.lists[0];if(!L)return 0;let n=0;list.forEach(g=>{S.items.push({id:uid(),list:L.id,text:g.n,qty:g.q,done:false,by:who(),note:label||g.r||''});n++});return n};
+const EA={
+etab(el){ETAB=el.dataset.id;render()},ewk(el){EWEEK+=+el.dataset.v;render()},
+rfor(el){RFOR=el.dataset.id;render()},rfil(el){RFIL=el.dataset.id;render()},ropen(el){recSheet(el.dataset.id)},
+mpick(el){mealSheet(el.dataset.d,el.dataset.w)},
+mset(el){const{d,w,r}=el.dataset;setMeal(d,w,{r});save();close();render();toast(rec(r).name+' geplant')},
+mfree(el){const{d,w}=el.dataset,v=$('#mfree').value.trim();setMeal(d,w,v?{t:v}:null);save();close();render()},
+mclr(el){setMeal(el.dataset.d,el.dataset.w,null);save();close();render()},
+mtog(el){const d=el.dataset.d,sh=mealOf(d,'all');
+if(sh){S.meals=S.meals.filter(x=>x!==sh);mem().forEach(m=>{if(!mealOf(d,m.id)&&(sh.r||sh.t))S.meals.push({id:uid(),date:d,who:m.id,r:sh.r,t:sh.t,by:who()})})}
+else{const first=mem().map(m=>mealOf(d,m.id)).find(Boolean);S.meals=S.meals.filter(x=>!(x.date===d&&x.who!=='all'));S.meals.push({id:uid(),date:d,who:'all',r:first?first.r:'',t:first?first.t:'',by:who()})}
+save();close();render();mealSheet(d,mealOf(d,'all')?'all':(me()||mem()[0]).id)},
+maway(el){const{d,m}=el.dataset;S.away=S.away||[];const i=S.away.findIndex(a=>a.date===d&&a.m===m);if(i>=0)S.away.splice(i,1);else S.away.push({id:uid(),date:d,m});save();render();
+let w=el.dataset.w;if(w==='all'&&!mealOf(d,'all'))w=(me()||mem()[0]).id;if(w!=='all'&&!mem().some(x=>x.id===w))w='all';mealSheet(d,w)},
+pref(el){const m=mem().find(x=>x.id===el.dataset.m);m.no=m.no||[];const t=el.dataset.id;m.no=m.no.includes(t)?m.no.filter(x=>x!==t):m.no.concat(t);save();render()},
+eshop(){const n=addIngs(shopNeed(weekDays()));save();render();toast(n+' Zutaten auf „'+S.lists[0].name+'“')},
+rshop(el){const r=rec(el.dataset.id),open=S.items.filter(i=>!i.done).map(i=>i.text.toLowerCase());const n=addIngs((r.ing||[]).map(splitIng).filter(g=>!open.includes(g.n.toLowerCase())),r.name);save();close();render();toast(n?n+' Zutaten auf die Einkaufsliste':'Alles schon auf der Liste')},
+rtoday(el){const d=today(),w=mealOf(d,'all')||mem().every(m=>!mealOf(d,m.id))?'all':(me()||mem()[0]).id;setMeal(d,w,{r:el.dataset.id});save();close();ETAB='plan';EWEEK=0;render();toast('Für heute geplant')},
+rdel(el){const id=el.dataset.id;close();del(()=>S.recipes=S.recipes.filter(r=>r.id!==id),'Rezept gelöscht')}};
+
 /* ---- State ---- */
 const seed=()=>{const t=today(),a=n=>addD(t,n);return{
 cur:'l1',theme:'auto',
@@ -26,7 +116,7 @@ items:[['l1','Milch','2 l'],['l1','Eier','10'],['l1','Vollkornbrot','1'],['l1','
 events:[[0,'17:00','Paket beim Nachbarn abholen',''],[1,'09:30','Handwerker: Wasserhahn Küche','Schlüssel bereitlegen'],[3,'14:15','Zahnarzt','Kontrolle'],[6,'','Geburtstag Oma','Kuchen mitbringen'],[9,'10:00','Zählerablesung Vermieter','']].map(x=>({id:uid(),date:a(x[0]),time:x[1],title:x[2],note:x[3]})),
 maint:[['Heizung entlüften',180,-190],['Rauchmelder testen',30,-12],['Filter Dunstabzug reinigen',90,-80],['Entkalken Kaffeemaschine',60,-61],['Siphon Waschbecken reinigen',120,-30]].map(x=>({id:uid(),title:x[0],days:x[1],last:a(x[2])})),
 plants:[['Monstera','Wohnzimmer',7,-7],['Ficus','Wohnzimmer',10,-4],['Küchenkräuter','Küche',3,-4],['Bogenhanf','Schlafzimmer',14,-5],['Orchidee','Bad',7,-2]].map(x=>({id:uid(),name:x[0],room:x[1],days:x[2],last:a(x[3])})),
-ideas:[],history:[],
+ideas:[],history:[],recipes:RSEED.map(r=>Object.assign({},r,{tags:r.tags.slice(),ing:r.ing.slice()})),meals:[],away:[],
 members:[{id:'m1',name:'Philipp',role:'user'},{id:'m2',name:'Geraldine',role:'user'}],
 tasks:[['Geschirrspüler ausräumen','d',''],['Bett lüften','d',t],['Müll rausbringen','w',''],['Staubsaugen','w',a(-8)],['Bad putzen','w',a(-9)],['Glühbirne im Flur wechseln','o','']].map(x=>({id:uid(),title:x[0],freq:x[1],done:x[2]})),
 devices:[{id:'l1',type:'light',room:'Wohnzimmer',name:'Stehlampe',on:true,val:70},{id:'l2',type:'light',room:'Küche',name:'Deckenlicht',on:false,val:100},{id:'l3',type:'light',room:'Schlafzimmer',name:'Nachttischlampe',on:false,val:40},
@@ -37,6 +127,7 @@ log:[{t:'07:12',m:'Haustür: verriegelt'},{t:'06:45',m:'Schlafzimmer Rollladen: 
 let S;
 try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
 S=Object.assign(seed(),S&&typeof S==='object'?S:{});
+(S.members||[]).forEach(m=>{if(!m.no)m.no=m.name==='Geraldine'?['rind','schwein','lamm']:[]});
 const store=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
 const save=()=>{store();window.HomeSync&&HomeSync.push(S)};
 /* ---- Smart-Home-Adapter ---- */
@@ -68,9 +159,7 @@ return out.sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')))
 const evRow=e=>`<div class="it"><div class="grow"><b>${esc(e.title)}</b><div class="mut">${e.time?esc(e.time)+' Uhr':'ganztägig'}${e.note?' · '+esc(e.note):''}${e.by?' · '+esc(e.by):''}</div></div></div>`;
 const modules=[
 {id:'uebersicht',title:'Übersicht',icon:'home',add:'quick',render(){
-const h=new Date().getHours(),g=h<11?'Guten Morgen':h<18?'Guten Tag':'Guten Abend';
-return`<div class="hello"><h2>${g}${who()?', '+esc(who()):''}!</h2><div class="mut">${esc(new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))}</div></div>`+
-layout().order.filter(id=>!layout().hidden.includes(id)).map(id=>{const w=WIDGETS.find(x=>x.id===id);return w?w.r():''}).join('')+`<button class="btn w" data-a="dash">${ic('sliders')}Übersicht anpassen</button>`}},
+return launcher()+layout().order.filter(id=>!layout().hidden.includes(id)).map(id=>{const w=WIDGETS.find(x=>x.id===id);return w?w.r():''}).join('')+`<button class="btn w" data-a="dash">${ic('sliders')}Übersicht anpassen</button>`}},
 {id:'einkauf',title:'Einkauf',icon:'cart',add:'item',render(){
 if(!S.lists.some(l=>l.id===S.cur))S.cur=S.lists[0]?.id;
 const its=S.items.filter(i=>i.list===S.cur),op=its.filter(i=>!i.done),dn=its.filter(i=>i.done);
@@ -97,6 +186,7 @@ return`<div class="ban">${ic('idea')}<span>Was soll die App noch können? Wünsc
 {id:'aufgaben',title:'Aufgaben',icon:'list',add:'task',render(){
 const mine=S.tasks.filter(t=>!isDone(t)&&me()&&t.as===me().id);
 return taskStats()+['d','w','o'].map(f=>{const l=S.tasks.filter(t=>t.freq===f);return l.length?`<div class="day">${FQ[f]}</div><section class="card">${l.map(t=>`<div class="it ${isDone(t)?'done':''}">${chk(isDone(t),'task',t.id,t.title)}<div class="grow">${esc(t.title)}${isDone(t)?von(t.doneBy,'erledigt von ')+(t.rot&&mName(t.as)?`<div class="mut by">als Nächstes: ${esc(mName(t.as))}</div>`:''):`<button class="by asb" data-a="tas" data-id="${t.id}" aria-label="Zuständigkeit ändern">${asLbl(t)}</button>`}</div>${delb('delt',t.id,t.title)}</div>`).join('')}</section>`:''}).join('')||`<section class="card">${empty('Keine Aufgaben')}</section>`}},
+{id:'essen',title:'Essen',icon:'meal',add:'recipe',render:()=>essen()},
 {id:'steuerung',title:'Steuerung',icon:'rc',render(){
 const rooms=[...new Set(S.devices.map(d=>d.room))];
 const one=d=>{const n=esc(d.name);
@@ -105,6 +195,18 @@ if(d.type==='heat')return`<div class="it"><span class="row grow">${ic('therm')}<
 if(d.type==='blind')return`<div class="it" style="flex-wrap:wrap"><span class="row grow">${ic('blind')}<b>${n}</b></span><span class="mut"><span class="rv">${d.pos}</span> % offen</span><input type="range" min="0" max="100" step="5" value="${d.pos}" data-r="pos" data-id="${d.id}" aria-label="${n} Position" style="flex-basis:100%"></div>`;
 return`<div class="it"><span class="row grow">${ic('lock')}<span><b>${n}</b><div class="mut">${d.locked?'Verriegelt':'Entriegelt'}</div></span></span><button class="btn ${d.locked?'':'a'}" data-a="dev" data-id="${d.id}">${d.locked?'Entriegeln':'Verriegeln'}</button></div>`};
 return(((window.HOME_CONFIG||{}).mode||'mock')==='mock'?`<div class="ban">${ic('info')}<span>Demo – noch nicht mit der echten Steuerung verbunden</span></div>`:'')+rooms.map(r=>`<div class="day">${esc(r)}</div><section class="card">${S.devices.filter(d=>d.room===r).map(one).join('')}</section>`).join('')+`<div class="day">Aktivität</div><section class="card"><ul class="log">${S.log.map(l=>`<li><time>${esc(l.t)}</time><span>${esc(l.m)}${l.by?` <em class="mut">· ${esc(l.by)}</em>`:''}</span></li>`).join('')||'<li>Noch nichts</li>'}</ul></section>`}}];
+/* ---- Startseite: Kachel-Menü ---- */
+const TILE={einkauf:()=>{const n=S.items.filter(i=>!i.done).length;return[n,n==1?'Artikel offen':'Artikel offen']},
+termine:()=>{const n=evs(7).length;return[n,'diese Woche']},
+aufgaben:()=>{const n=S.tasks.filter(t=>!isDone(t)&&(!me()||!t.as||t.as===me().id)).length;return[n,me()?'für dich offen':'offen']},
+pflanzen:()=>{const n=S.plants.filter(p=>left(p)<=0).length;return[n,n?'durstig':'alle versorgt']},
+wartung:()=>{const n=S.maint.filter(m=>left(m)<=0).length;return[n,'fällig']},
+wuensche:()=>{const n=(S.ideas||[]).filter(w=>w.status!=='fertig').length;return[n,'offen']}};
+const launcher=()=>{const t=today(),sh=mealOf(t,'all');let food;
+if(sh)food=`<div class="lfm">${present(t).map(av).join('')}<span>${mealTxt(sh)||'Zusammen – noch offen'}</span></div>`;
+else food=mem().map(m=>{const x=mealOf(t,m.id);return`<div class="lfm">${av(m.id)}<span>${away(t,m.id)?'<i>weg</i>':mealTxt(x)||'<i>noch nichts geplant</i>'}</span></div>`}).join('');
+return`<a class="ltile lfood" href="#essen"><span class="lic">${ic('meal')}</span><span class="grow"><small>Heute essen</small>${food}</span><span class="lgo">›</span></a>
+<div class="lgrid">${MORE.map(id=>{const x=modules.find(y=>y.id===id),c=TILE[id]();return`<a class="ltile${c[0]&&(id==='pflanzen'||id==='wartung')?' warn':''}" href="#${id}"><span class="lic">${ic(x.icon)}</span><b>${x.title}</b><span class="lnum">${c[0]}<small> ${c[1]}</small></span></a>`}).join('')}</div>`};
 /* ---- Übersicht-Kacheln (ein-/ausblendbar, pro Gerät) ---- */
 const card=(t,link,lt,html)=>`<section class="card"><div class="hd"><h3>${t}</h3>${link?`<a href="#${link}">${lt}</a>`:''}</div>${html}</section>`;
 const co2c=v=>v<800?['gut','ok']:v<1200?['mittel','d']:['lüften!','bad'];
@@ -144,9 +246,9 @@ return`<section class="card"><div class="hd"><h3>Diese Woche erledigt</h3></div>
 /* ---- Haptik ---- */
 const hap=k=>{try{window.haptic&&haptic(k)}catch(e){}};
 const HK={tas:'select',tick:'medium',task:'medium',dev:'medium',vote:'medium',temp:'select',theme:'select',list:'select',wtog:'select',wmove:'select',istat:'select',
-scene:'success',water:'success',donem:'success',iam:'success',delitem:'warn',delt:'warn',delev:'warn',delidea:'warn',dellist:'warn',delm:'warn',delp:'warn',clear:'warn',undo:'medium'};
-const TABS=['uebersicht','einkauf','termine','steuerung'],MORE=['wartung','pflanzen','aufgaben','wuensche'];
-const QUICK=[['item','Einkauf','cart'],['event','Termin','cal'],['task','Aufgabe','list'],['plant','Pflanze','leaf'],['maint','Wartung','wr'],['idea','Wunsch','idea']];
+scene:'success',mset:'success',rtoday:'success',eshop:'success',rshop:'success',pref:'select',etab:'select',rfor:'select',rfil:'select',ewk:'select',mtog:'select',maway:'select',back:'light',rdel:'warn',water:'success',donem:'success',iam:'success',delitem:'warn',delt:'warn',delev:'warn',delidea:'warn',dellist:'warn',delm:'warn',delp:'warn',clear:'warn',undo:'medium'};
+const TABS=['uebersicht','essen','steuerung'],MORE=['einkauf','termine','aufgaben','pflanzen','wartung','wuensche'];
+const QUICK=[['item','Einkauf','cart'],['event','Termin','cal'],['task','Aufgabe','list'],['plant','Pflanze','leaf'],['maint','Wartung','wr'],['idea','Wunsch','idea'],['recipe','Rezept','meal']];
 const IST={neu:'Neu',geplant:'Geplant',fertig:'Fertig'},NAME='forestHome.name',VOTED='forestHome.voted';
 /* ---- Personen & Rollen ---- */
 const ROLES={user:'Mitglied'};   /* weitere Rollen hier ergaenzen, z. B. admin, gast */
@@ -166,6 +268,7 @@ maint:{t:'Wartung hinzufügen',f:[['title','Bezeichnung','text','',1],['days','I
 plant:{t:'Pflanze hinzufügen',f:[['name','Name','text','',1],['room','Raum','text','',1],['days','Gießen alle (Tage)','number','7',1,'min="1" max="365" inputmode="numeric"'],['last','Zuletzt gegossen','date',today(),1]],ok:d=>S.plants.push({id:uid(),name:d.name.trim(),room:d.room.trim(),days:Math.max(1,+d.days||1),last:d.last})},
 idea:{t:'Funktion wünschen',f:[['title','Was soll die App können?','text','',1],['note','Details (optional)','textarea',''],['by','Dein Name','text',()=>{try{return who()||localStorage.getItem(NAME)||''}catch(e){return''}}]],ok:d=>{try{localStorage.setItem(NAME,d.by.trim())}catch(e){}(S.ideas=S.ideas||[]).push({id:uid(),title:d.title.trim(),note:(d.note||'').trim(),by:d.by.trim(),status:'neu',votes:0,created:today()})}},
 task:{t:'Aufgabe hinzufügen',f:[['title','Aufgabe','text','',1],['freq','Wiederholung','select','w',0,[['d','täglich'],['w','wöchentlich'],['o','einmalig']]],['as','Zuständig','select','rot',0,()=>[['rot','Im Wechsel'],['all','Alle']].concat((S.members||[]).map(m=>[m.id,m.name]))]],ok:d=>S.tasks.push({id:uid(),title:d.title.trim(),freq:d.freq,done:'',by:who(),rot:d.as==='rot',as:d.as==='rot'?((me()||S.members[0]||{}).id||''):d.as==='all'?'':d.as})},
+recipe:{t:'Rezept hinzufügen',f:[['name','Name','text','',1],['emoji','Symbol (Emoji)','text','🍽'],['meat','Fleisch / Fisch','select','',0,[['','keins (vegetarisch)'],['huhn','Hähnchen'],['speck','Speck'],['rind','Rind'],['schwein','Schwein'],['lamm','Lamm'],['fisch','Fisch'],['meer','Meeresfrüchte']]],['mins','Zeit in Minuten','number','30',1,'min="1" max="600" inputmode="numeric"'],['health','Wie gesund?','select','65',0,[['90','sehr gesund'],['75','gesund'],['60','ausgewogen'],['40','Gönn-Essen']]],['extra','Weitere Merkmale','select','',0,[['','—'],['scharf','scharf'],['laktose','mit Milchprodukten'],['gluten','mit Gluten']]],['ing','Zutaten (eine pro Zeile, z. B. 200 g Reis)','textarea','']],ok:d=>{const tags=[d.meat||'veggie'].concat(d.extra?[d.extra]:[]);(S.recipes=S.recipes||[]).push({id:uid(),name:d.name.trim(),emoji:(d.emoji||'🍽').trim().slice(0,4),tags,mins:Math.max(1,+d.mins||30),health:+d.health||65,ing:d.ing.split('\n').map(x=>x.trim()).filter(Boolean),by:who()})}},
 member:{t:'Person hinzufügen',f:[['name','Name','text','',1]],ok:d=>{const m={id:uid(),name:d.name.trim(),role:'user'};(S.members=S.members||[]).push(m);try{localStorage.setItem(ME,m.id)}catch(e){}}}};
 const field=f=>{const v=typeof f[3]==='function'?f[3]():f[3];return f[2]==='textarea'?`<label class="fld">${f[1]}<textarea name="${f[0]}" rows="4" maxlength="600">${esc(v)}</textarea></label>`:`<label class="fld">${f[1]}${f[2]==='select'?`<select name="${f[0]}">${(typeof f[5]==='function'?f[5]():f[5]).map(o=>`<option value="${o[0]}"${o[0]===f[3]?' selected':''}>${o[1]}</option>`).join('')}</select>`:`<input name="${f[0]}" type="${f[2]}" value="${esc(v)}"${f[4]?' required':''} ${f[5]||''} autocomplete="off" maxlength="80">`}</label>`};
 const openSheet=(title,html,nf)=>{$('#st').textContent=title;$('#sb').innerHTML=html;$('#sh').hidden=false;const i=!nf&&$('#sb input,#sb select,#sb a');if(i)setTimeout(()=>i.focus(),50)};
@@ -177,10 +280,11 @@ let cur='uebersicht',last='';
 const route=()=>{const h=location.hash.slice(1);return modules.some(m=>m.id===h)?h:'uebersicht'};
 const render=()=>{
 const m=modules.find(x=>x.id===cur);
-$('#ht').textContent=m.title;document.title=m.title+' – Forest Wohnung';
+const home=cur==='uebersicht',h=new Date().getHours();$('#ht').textContent=home?(h<11?'Guten Morgen':h<18?'Hallo':'Guten Abend')+(who()?', '+who():''):m.title;$('#hs').textContent=home?new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'}):'Forest Wohnung';document.title=m.title+' – Forest Wohnung';
+const bk=$('#hbk');bk.hidden=TABS.includes(cur);bk.innerHTML=ic('back');const hg=$('#hg');hg.hidden=!home;hg.innerHTML=ic('gear');
 const a=$('#ha');a.hidden=!m.add;a.innerHTML=ic('plus');
 $('#app').innerHTML=m.render()+`<p class="foot">${window.HomeSync&&HomeSync.configured()?'Gemeinsame Daten – synchronisiert':'Beispieldaten – alles wird lokal auf diesem Gerät gespeichert'} · Version ${esc(window.APP_VERSION||'?')}</p>`;
-$('#nav').innerHTML=TABS.map(id=>{const x=modules.find(y=>y.id===id);return`<a href="#${id}"${cur===id?' aria-current="page"':''}>${ic(x.icon)}${x.title}</a>`}).join('')+`<button data-a="more"${MORE.includes(cur)?' aria-current="page"':''}>${ic('more')}Mehr</button>`;
+$('#nav').innerHTML=TABS.map(id=>{const x=modules.find(y=>y.id===id);return`<a href="#${id}"${cur===id||(id==='uebersicht'&&MORE.includes(cur))?' aria-current="page"':''}>${ic(x.icon)}${x.title}</a>`}).join('');
 if(last!==cur){scrollTo(0,0);last=cur}};
 const go=()=>{const prev=cur;cur=route();render();if(prev!==cur)window.scrollTo(0,0)};
 /* ---- Gemeinsam nutzen ---- */
@@ -193,7 +297,8 @@ return`<div class="day">Erinnerungen</div><div class="it"><span class="grow"><b>
 const A={
 add(){const m=modules.find(x=>x.id===cur);if(m.add==='quick')openSheet('Hinzufügen',QUICK.map(q=>`<button class="ml" data-a="qa" data-id="${q[0]}">${ic(q[2])}${q[1]}</button>`).join(''));else if(m.add)form(m.add)},
 qa(el){form(el.dataset.id)},close,undo(){toast.u&&toast.u();$('#tw').innerHTML=''},
-more(){openSheet('Mehr',MORE.map(id=>{const x=modules.find(y=>y.id===id);return`<a class="ml" href="#${id}">${ic(x.icon)}${x.title}</a>`}).join('')+`<div class="day">Personen</div><p class="mut">Du bist <b>${esc(who()||'noch niemand')}</b>. Im Haushalt: ${(S.members||[]).map(m=>esc(m.name)+' ('+(ROLES[m.role]||m.role)+')').join(', ')}</p><button class="btn w" data-a="whoami">Person wechseln</button>${shareHtml()}${pushHtml()}<div class="day">Darstellung</div><div class="row">${[['auto','Auto'],['light','Hell'],['dark','Dunkel']].map(t=>`<button class="chip grow" aria-pressed="${S.theme===t[0]}" data-a="theme" data-id="${t[0]}">${t[1]}</button>`).join('')}</div><div class="it" style="margin-top:10px"><span class="grow"><b>Haptisches Feedback</b><div class="mut">Vibration beim Tippen</div></span>${sw(!window.haptic||haptic.enabled(),'haptoggle','hap','Haptisches Feedback')}</div><p class="mut" style="text-align:center;margin-top:18px">Forest Wohnung · Version ${esc(window.APP_VERSION||'?')} (${esc(window.APP_BUILD||'')})</p>`)},
+back(){location.hash='#uebersicht'},
+more(){openSheet('Einstellungen',`<div class="day" style="margin-top:0">Personen</div><p class="mut">Du bist <b>${esc(who()||'noch niemand')}</b>. Im Haushalt: ${(S.members||[]).map(m=>esc(m.name)+' ('+(ROLES[m.role]||m.role)+')').join(', ')}</p><button class="btn w" data-a="whoami">Person wechseln</button>${shareHtml()}${pushHtml()}<div class="day">Darstellung</div><div class="row">${[['auto','Auto'],['light','Hell'],['dark','Dunkel']].map(t=>`<button class="chip grow" aria-pressed="${S.theme===t[0]}" data-a="theme" data-id="${t[0]}">${t[1]}</button>`).join('')}</div><div class="it" style="margin-top:10px"><span class="grow"><b>Haptisches Feedback</b><div class="mut">Vibration beim Tippen</div></span>${sw(!window.haptic||haptic.enabled(),'haptoggle','hap','Haptisches Feedback')}</div><p class="mut" style="text-align:center;margin-top:18px">Forest Wohnung · Version ${esc(window.APP_VERSION||'?')} (${esc(window.APP_BUILD||'')})</p>`)},
 theme(el){S.theme=el.dataset.id;theme();save();A.more()},
 invite(){const l=HomeSync.inviteLink();const ok=()=>toast('Einladungslink kopiert');
 if(navigator.share)navigator.share({title:'Forest Wohnung',text:'Unsere Wohnungs-App',url:l}).catch(()=>{});
@@ -234,6 +339,7 @@ if(!r||!r.ok){toast((r&&r.msg)||'Szene fehlgeschlagen');return}
 (r.patches||[]).forEach(x=>{const d=dev(x.id);if(d)Object.assign(d,x.patch)});S.log.unshift({t:hm(),m:r.msg,by:who()});S.log=S.log.slice(0,12);save();render();toast(r.msg+' aktiviert')},
 dev(el){act(el.dataset.id,'toggle');render()},
 temp(el){const d=dev(el.dataset.id);act(d.id,'temp',d.target+ +el.dataset.v);render()}};
+Object.assign(A,EA);
 const theme=()=>{S.theme==='auto'?document.documentElement.removeAttribute('data-theme'):document.documentElement.dataset.theme=S.theme};
 document.addEventListener('click',e=>{
 if(e.target.closest('#sb a')){close();return}
