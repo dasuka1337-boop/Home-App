@@ -1187,3 +1187,23 @@ button.ltile {
   font-size: 13px;
   opacity: 0.8;
 }
+
+/* Kein rechteckiges Antipp-Aufblitzen (Android) – auch bei Labels, Links, Listen-Zeilen.
+   Stattdessen eigenes, rundes Feedback. */
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+:focus:not(:focus-visible) {
+  outline: none;
+}
+.ck:active {
+  transform: scale(0.94);
+}
+.steps li:active .sn {
+  transform: scale(0.85);
+}
+.steps .sn {
+  transition:
+    transform 0.18s var(--spring),
+    background-color 0.2s;
+}
