@@ -21,7 +21,7 @@ Installation und Offline-Modus brauchen HTTPS oder `localhost`.
 | --- | --- |
 | `index.html` | Gerüst, lädt alle Skripte in fester Reihenfolge |
 | `css/styles.css` | Grundgestaltung (hell/dunkel) |
-| `css/polish.css` | Feinschliff: Glas, 3D-Kacheln, Animationen, Essen, Planer, Wir zwei |
+| `css/polish.css` | Feinschliff: Glas, 3D-Kacheln, Animationen, Essen, Planer, Wir zwei, Rezept übernehmen |
 | `js/version.js` | Versionsnummer (`APP_VERSION`) |
 | `js/config.js` | Steuerungs-Adapter, Firebase-Adresse, Push-Schlüssel |
 | `js/home-api.js` | Adapter für die Wohnungssteuerung (`mock`, `http`) |
@@ -38,6 +38,8 @@ Installation und Offline-Modus brauchen HTTPS oder `localhost`.
 | `js/app/ui.js` | Haptik, Personen, Formulare (`F`), Rendering, Teilen, Erinnerungen |
 | `js/app/actions.js` | Aktionen `A` – alles, was über `data-a="…"` angetippt wird |
 | `js/app/zwei.js` | „Wir zwei“: Momente-Tagebuch mit Kalender und Zählern, gemeinsame Ideenliste |
+| `js/app/claude.js` | Rezept übernehmen aus Link, Text oder Foto – mit Claude oder dem eingebauten Erkenner |
+| `js/vendor/anthropic-sdk.js` | Offizielle Anthropic-Bibliothek, gebündelt, wird erst bei Bedarf geladen (Lizenzen: `js/vendor/LICENSES.txt`) |
 | `js/app/main.js` | Start: Ereignisse verdrahten, Sync starten |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Installierbar, offline nutzbar |
 | `scripts/remind.mjs`, `.github/workflows/reminders.yml` | Push-Erinnerungen (GitHub Actions) |
@@ -78,7 +80,7 @@ Regeln: `{ "rules": { "homes": { "$code": { ".read": true, ".write": true } } } 
   neu aufgebaut. **Regel:** Automatische Anpassungen an geteilten Daten (neue Standard-Rezepte,
   Namen, Standard-Vorlieben) laufen erst nach dem Abgleich (`HomeSync.onSynced`), sonst
   überschreibt ein veraltetes Handy neuere Änderungen.
-- Pro Gerät bleiben: Darstellung, gewählte Liste, „Wer bin ich“, Kachel-Layout, Haptik.
+- Pro Gerät bleiben: Darstellung, gewählte Liste, „Wer bin ich“, Kachel-Layout, Haptik, Claude-Schlüssel.
 
 ## Essen
 
@@ -94,6 +96,10 @@ Regeln: `{ "rules": { "homes": { "$code": { ".read": true, ".write": true } } } 
   den Schritten), Einkauf und Wochenplan rechnen mit den anwesenden Personen.
 - **Rezept aus Text:** beim Hinzufügen einen kopierten Rezepttext einfügen – Name, Portionen, Zeit,
   Zutaten (auch mit Komma getrennt), Schritte und Merkmale werden erkannt und sind danach korrigierbar.
+- **Rezept mit Claude:** ist Claude verbunden, reicht ein Link zur Rezeptseite, kopierter Text (auch
+  englisch) oder Fotos aus dem Kochbuch. Claude füllt alles aus, auch Region, Saison und Gesund-Wert;
+  danach prüfen und speichern. Siehe „Claude verbinden“ unten. Auf Android geht es auch direkt aus
+  dem Browser: **Teilen → Forest Wohnung** öffnet „Rezept hinzufügen“ mit dem Link (`share_target`).
 - **Einkauf:** Zutaten der Woche oder eines Rezepts mit einem Tipp auf die erste Liste (passend umgerechnet).
 - Rezept-Format in `js/recipes.js`: `[id, name, emoji, tags, mins, health, zutaten, schritte,
   region, saison]`, Portionen in `RECIPE_SERV`. Neue Standard-Rezepte werden bestehenden Haushalten automatisch ergänzt;
@@ -108,6 +114,23 @@ Regeln: `{ "rules": { "homes": { "$code": { ".read": true, ".write": true } } } 
   Kalender), Zähler pro Woche/Monat/Jahr; Ideenliste zum Abhaken mit Zufalls-Idee.
   Gespeichert in `S.moments` und `S.bucket`.
 - Personen in `S.members` (`{ id, name, role, no, noi }`), Rollen in `ROLES` (derzeit `user`).
+
+## Claude verbinden (Rezepte aus Link, Text oder Foto)
+
+Einstellungen → Claude → **Claude verbinden**: einen API-Schlüssel von
+[platform.claude.com](https://platform.claude.com/keys/api-keys) einfügen (eigenes Konto mit
+Guthaben, unabhängig vom Claude-Abo). Der Schlüssel bleibt **nur auf diesem Handy**
+(`localStorage` `forestHome.claude`) und wird nie synchronisiert; auf jedem Handy einmal eintragen.
+
+- Aufruf direkt vom Handy an die Claude-API mit der offiziellen Bibliothek (`@anthropic-ai/sdk`,
+  `dangerouslyAllowBrowser`), Modell Claude Opus 5.5, `effort: low`, Antwort als festes JSON-Schema
+  (`output_config.format`), Links über das Server-Werkzeug `web_fetch`.
+- Lehnt Claude ab, übernimmt serverseitig ein anderes Modell (`fallbacks: 'default'`).
+- Kosten meist 5–20 US-Cent pro Rezept; die App zeigt sie nach jedem Rezept und zählt sie in den
+  Einstellungen zusammen. Ohne Netz erkennt bei reinem Text der eingebaute Erkenner.
+- Bibliothek neu bündeln: `npm i @anthropic-ai/sdk esbuild`, dann
+  `npx esbuild entry.js --bundle --format=esm --platform=browser --minify --outfile=js/vendor/anthropic-sdk.js`
+  mit `entry.js` = `export { default } from '@anthropic-ai/sdk';`
 
 ## Wohnungssteuerung anbinden
 

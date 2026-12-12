@@ -57,7 +57,7 @@ let ETAB = 'plan',
   RFIL = '';
 const mem = () => S.members || [];
 const INGS = [
-  ['paprika', 'Paprika', 'paprika(?!pulver)'],
+  ['paprika', 'Paprika', 'paprika(?!pulver)|peperoni'],
   ['zucchini', 'Zucchini'],
   ['aubergine', 'Aubergine'],
   ['pilze', 'Pilze', 'champignon|pilz'],
@@ -67,7 +67,7 @@ const INGS = [
   ['blumenkohl', 'Blumenkohl'],
   ['spinat', 'Spinat'],
   ['tomate', 'Tomaten', 'tomate'],
-  ['karotte', 'Karotten', 'karotte|möhre'],
+  ['karotte', 'Karotten', 'karotte|möhre|rüebli'],
   ['erbsen', 'Erbsen', '(^|\\s)erbse'],
   ['mais', 'Mais', '(^|\\s)mais'],
   ['bohnen', 'Bohnen', 'bohne'],
@@ -76,10 +76,10 @@ const INGS = [
   ['avocado', 'Avocado'],
   ['gurke', 'Gurke'],
   ['sellerie', 'Sellerie'],
-  ['lauch', 'Lauch', 'lauch|porree'],
+  ['lauch', 'Lauch', '(^|[\\s-])lauch|porree'],
   ['kohl', 'Kohl', 'kohl(?!rabi)'],
   ['spargel', 'Spargel'],
-  ['suesskart', 'Süßkartoffel', 'süßkartoffel'],
+  ['suesskart', 'Süsskartoffel', 'süßkartoffel|süsskartoffel'],
   ['oliven', 'Oliven', 'olive(?!nöl)'],
   ['koriander', 'Koriander'],
   ['kokos', 'Kokos'],
@@ -567,7 +567,8 @@ const addIngs = (list, label) => {
   return n;
 };
 /* Rezept-Formular für Neu & Anpassen. Merkmale und Saisons als Mehrfachauswahl (Checkbox-Chips tag_*, sea_*);
-   kein Fleisch/Fisch gewählt = vegetarisch. Speichern übernimmt F.recipe.ok (ui.js). */
+   kein Fleisch/Fisch gewählt = vegetarisch. Speichern übernimmt F.recipe.ok (ui.js).
+   Oben „Rezept übernehmen“ (Link, Text, Foto): impHtml() und Aktionen in claude.js. */
 const MEAT = ['huhn', 'speck', 'rind', 'schwein', 'lamm', 'fisch', 'meer'];
 const HOPT = [
   [90, 'sehr gesund'],
@@ -575,7 +576,7 @@ const HOPT = [
   [60, 'ausgewogen'],
   [40, 'Gönn-Essen'],
 ];
-const recForm = id => {
+const recForm = (id, imp) => {
   const r = id && rec(id),
     v = r || { name: '', emoji: '🍽', tags: [], mins: 30, health: 60, region: 'ch', season: [], ing: [], steps: [] },
     ing = v.ing || [],
@@ -587,7 +588,7 @@ const recForm = id => {
       : HOPT.concat([[+v.health, 'Gesund-Wert ' + v.health]]).sort((a, b) => b[0] - a[0]);
   openSheet(
     r ? 'Rezept anpassen' : 'Rezept hinzufügen',
-    `<details class="imp"><summary>📋 Rezept aus Text erkennen</summary><p class="mut">Rezept von einer Webseite, aus WhatsApp oder den Notizen kopieren und hier einfügen. Die App erkennt Name, Portionen, Zeit, Zutaten und Schritte – danach kannst du alles prüfen und korrigieren.</p><textarea id="impt" rows="6" placeholder="Rezepttext hier einfügen …"></textarea><div class="row" style="gap:8px;margin-top:8px">${navigator.clipboard && navigator.clipboard.readText ? '<button type="button" class="btn grow" data-a="rclip">📋 Einfügen</button>' : ''}<button type="button" class="btn p grow" data-a="rimp">✨ Erkennen</button></div></details>
+    `${impHtml(!r, imp)}
 <form data-form="recipe" autocomplete="off">${r ? `<input type="hidden" name="id" value="${esc(r.id)}">` : ''}
 <label class="fld">Name<input name="name" type="text" value="${esc(v.name)}" required maxlength="80" autocomplete="off"></label>
 <label class="fld">Symbol (Emoji)<input name="emoji" type="text" value="${esc(v.emoji || '')}" maxlength="8" autocomplete="off"></label>
@@ -608,8 +609,9 @@ const recForm = id => {
 <label class="fld">Zutaten <span class="fh">für die Portionen oben · eine pro Zeile oder mit Komma getrennt</span><textarea name="ing" rows="${Math.min(12, Math.max(4, ing.length + 1))}" maxlength="3000">${esc(ing.join('\n'))}</textarea></label>
 <label class="fld">Zubereitung <span class="fh">ein Schritt pro Zeile</span><textarea name="steps" rows="${Math.min(14, Math.max(4, steps.length * 2 + 1))}" maxlength="6000">${esc(steps.join('\n'))}</textarea></label>
 <button class="btn p w" type="submit">${r ? 'Speichern' : 'Hinzufügen'}</button></form>`,
-    !!r,
+    1,
   );
+  if (imp && imp.go) setTimeout(() => A.rimp(), 80); // nach „Claude verbinden“ gleich weiter erkennen
 };
 /* Startseite „Heute essen“: fragen, ob man das geplante Rezept kochen oder planen will */
 const fopt = (a, id, e, t, sub, p, x = '') =>
@@ -711,75 +713,6 @@ const EA = {
         r,
         [...st.children].map((li, i) => (li.classList.contains('done') ? i : -1)),
       );
-  },
-  rimp() {
-    const t = $('#impt'),
-      f = $('#sb form[data-form="recipe"]'),
-      txt = t ? t.value.trim() : '';
-    if (!f) return;
-    if (!txt) {
-      toast('Erst den Rezepttext einfügen');
-      if (t) t.focus();
-      return;
-    }
-    const p = parseRecipeText(txt),
-      el = f.elements,
-      set = (n, v) => {
-        if (!el[n] || v === '' || v === 0 || v === undefined) return;
-        el[n].value = v;
-        el[n].classList.remove('flash');
-        void el[n].offsetWidth;
-        el[n].classList.add('flash');
-      };
-    set('name', p.name);
-    set('serv', p.serv);
-    set('mins', p.mins);
-    if (p.ing.length) {
-      set('ing', p.ing.join('\n'));
-      el.ing.rows = Math.min(12, Math.max(4, p.ing.length + 1));
-    }
-    if (p.steps.length) {
-      set('steps', p.steps.join('\n'));
-      el.steps.rows = Math.min(14, Math.max(4, p.steps.length * 2 + 1));
-    }
-    TAGS.forEach(g => {
-      const c = el['tag_' + g[0]];
-      if (c) c.checked = p.tags.includes(g[0]);
-    });
-    if (!el.emoji.value.trim() || el.emoji.value.trim() === '🍽') {
-      const e = { huhn: '🍗', rind: '🥩', schwein: '🥓', speck: '🥓', lamm: '🍖', fisch: '🐟', meer: '🦐' },
-        m = p.tags.find(g => e[g]);
-      el.emoji.value = m
-        ? e[m]
-        : /suppe/i.test(p.name)
-          ? '🍲'
-          : /salat/i.test(p.name)
-            ? '🥗'
-            : /pasta|spaghetti|nudel/i.test(p.name)
-              ? '🍝'
-              : '🍽';
-    }
-    const d = $('#sb details.imp');
-    if (d) d.open = false;
-    const pn = $('#sh .pn');
-    if (pn) pn.scrollTo({ top: 0, behavior: 'smooth' });
-    toast(
-      p.ing.length || p.steps.length
-        ? `Erkannt: ${p.ing.length} Zutaten, ${p.steps.length} Schritte – bitte kurz prüfen`
-        : 'Nichts erkannt – Zutaten und Schritte bitte von Hand eintragen',
-    );
-  },
-  async rclip() {
-    try {
-      const t = await navigator.clipboard.readText();
-      if (!t || !t.trim()) return toast('Die Zwischenablage ist leer');
-      $('#impt').value = t;
-      A.rimp();
-    } catch (e) {
-      toast('Lange ins Feld tippen und „Einfügen“ wählen');
-      const t = $('#impt');
-      if (t) t.focus();
-    }
   },
   mpick(el) {
     mealSheet(el.dataset.d, el.dataset.w);
