@@ -21,7 +21,7 @@ Installation und Offline-Modus brauchen HTTPS oder `localhost`.
 | --- | --- |
 | `index.html` | Gerüst, lädt alle Skripte in fester Reihenfolge |
 | `css/styles.css` | Grundgestaltung (hell/dunkel) |
-| `css/polish.css` | Feinschliff: Glas, 3D-Kacheln, Animationen, Essen, Planer |
+| `css/polish.css` | Feinschliff: Glas, 3D-Kacheln, Animationen, Essen, Planer, Wir zwei |
 | `js/version.js` | Versionsnummer (`APP_VERSION`) |
 | `js/config.js` | Steuerungs-Adapter, Firebase-Adresse, Push-Schlüssel |
 | `js/home-api.js` | Adapter für die Wohnungssteuerung (`mock`, `http`) |
@@ -30,12 +30,14 @@ Installation und Offline-Modus brauchen HTTPS oder `localhost`.
 | `js/haptics.js` | Haptisches Feedback (`haptic`) |
 | `js/recipes.js` | Rezeptsammlung (`RECIPES`, 200 Gerichte) |
 | `js/app/core.js` | Grundlagen: Helfer, Datum, Icons |
+| `js/app/mengen.js` | Mengen: Zutaten lesen, Portionen umrechnen, Rezept aus Text erkennen |
 | `js/app/essen.js` | Essen: Wochenplan, Rezepte, Vorlieben, Auto-Planer |
 | `js/app/state.js` | Zustand `S`, Migrationen, Steuerungs-Adapter, kleine Helfer |
 | `js/app/pages.js` | Seiten (`modules`) und Startseite (Kachel-Menü) |
 | `js/app/dashboard.js` | Übersicht-Kacheln (`WIDGETS`), Putzplan-Statistik |
 | `js/app/ui.js` | Haptik, Personen, Formulare (`F`), Rendering, Teilen, Erinnerungen |
 | `js/app/actions.js` | Aktionen `A` – alles, was über `data-a="…"` angetippt wird |
+| `js/app/zwei.js` | „Wir zwei“: Momente-Tagebuch mit Kalender und Zählern, gemeinsame Ideenliste |
 | `js/app/main.js` | Start: Ereignisse verdrahten, Sync starten |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Installierbar, offline nutzbar |
 | `scripts/remind.mjs`, `.github/workflows/reminders.yml` | Push-Erinnerungen (GitHub Actions) |
@@ -56,9 +58,11 @@ App nach einer neuen Version und lädt dann einmal automatisch neu.
 
 ## Navigation
 
-Startseite als Kachel-Menü (Einkauf, Termine, Aufgaben, Pflanzen, Wartung, Wünsche, „Heute
-essen“), darunter die Übersicht-Kacheln – jede Kachel öffnet ihren Bereich. Unten:
-Übersicht · Essen · Steuerung. Zahnrad oben = Einstellungen.
+Startseite als Kachel-Menü (Einkauf, Termine, Aufgaben, Pflanzen, Wartung, Wünsche, Wir zwei,
+„Heute essen“), darunter die Übersicht-Kacheln – jede Kachel öffnet ihren Bereich. Unten:
+Übersicht · Essen · Steuerung. Zahnrad oben = Einstellungen. Unter **Übersicht anpassen** lassen
+sich pro Gerät auch die Kacheln oben ausblenden; ausgeblendete Bereiche bleiben über die
+Einstellungen erreichbar.
 
 ## Gemeinsame Daten (Synchronisierung)
 
@@ -86,9 +90,13 @@ Regeln: `{ "rules": { "homes": { "$code": { ".read": true, ".write": true } } } 
   (für beide / pro Person, Saison jetzt, Favoriten, gesund, schnell, veggie, Hähnchen, Fisch, Suche).
 - **Vorlieben:** pro Person Fleisch/Fisch/Sonstiges und einzelne Zutaten abwählen (auch eigene).
 - **Bewertung:** ❤️ / 👎 pro Person (👎 blendet das Gericht für diese Person aus).
-- **Einkauf:** Zutaten der Woche oder eines Rezepts mit einem Tipp auf die erste Liste.
+- **Portionen:** jedes Rezept hat eine Grundmenge (`serv`); beim Kochen umrechnen (auch Mengen in
+  den Schritten), Einkauf und Wochenplan rechnen mit den anwesenden Personen.
+- **Rezept aus Text:** beim Hinzufügen einen kopierten Rezepttext einfügen – Name, Portionen, Zeit,
+  Zutaten (auch mit Komma getrennt), Schritte und Merkmale werden erkannt und sind danach korrigierbar.
+- **Einkauf:** Zutaten der Woche oder eines Rezepts mit einem Tipp auf die erste Liste (passend umgerechnet).
 - Rezept-Format in `js/recipes.js`: `[id, name, emoji, tags, mins, health, zutaten, schritte,
-  region, saison]`. Neue Standard-Rezepte werden bestehenden Haushalten automatisch ergänzt;
+  region, saison]`, Portionen in `RECIPE_SERV`. Neue Standard-Rezepte werden bestehenden Haushalten automatisch ergänzt;
   gelöschte merkt sich `recDel`.
 
 ## Putzplan, Termine, Wünsche, Personen
@@ -96,6 +104,9 @@ Regeln: `{ "rules": { "homes": { "$code": { ".read": true, ".write": true } } } 
 - Aufgaben: im Wechsel, feste Person oder alle; Erledigtes in `S.history` mit Wochenstatistik.
 - Termine können sich wiederholen (wöchentlich, alle 2 Wochen, monatlich, jährlich).
 - Wünsche: neue Funktionen eintragen, abstimmen, „Offene Wünsche kopieren“ für Claude.
+- Wir zwei: ein Tipp trägt einen Moment ein (Datum und Notiz freiwillig, nachträglich über den
+  Kalender), Zähler pro Woche/Monat/Jahr; Ideenliste zum Abhaken mit Zufalls-Idee.
+  Gespeichert in `S.moments` und `S.bucket`.
 - Personen in `S.members` (`{ id, name, role, no, noi }`), Rollen in `ROLES` (derzeit `user`).
 
 ## Wohnungssteuerung anbinden

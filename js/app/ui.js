@@ -8,6 +8,8 @@ const hap = k => {
   } catch (e) {}
 };
 const HK = {
+  rsv: 'select',
+  rimp: 'success',
   tas: 'select',
   tick: 'medium',
   task: 'medium',
@@ -17,6 +19,7 @@ const HK = {
   theme: 'select',
   list: 'select',
   wtog: 'select',
+  ttog: 'select',
   wmove: 'select',
   istat: 'select',
   scene: 'success',
@@ -60,7 +63,7 @@ const HK = {
   undo: 'medium',
 };
 const TABS = ['uebersicht', 'essen', 'steuerung'],
-  MORE = ['einkauf', 'termine', 'aufgaben', 'pflanzen', 'wartung', 'wuensche'];
+  MORE = ['einkauf', 'termine', 'aufgaben', 'pflanzen', 'wartung', 'wuensche', 'zwei'];
 const QUICK = [
   ['item', 'Einkauf', 'cart'],
   ['event', 'Termin', 'cal'],
@@ -88,7 +91,7 @@ const von = (n, pre = 'von ') => (n ? `<div class="mut by">${pre}${esc(n)}</div>
 const pickWho = () =>
   openSheet(
     'Wer bist du?',
-    `<p class="mut">Damit alle sehen, wer was gemacht hat. Wird nur auf diesem Gerät gemerkt.</p>${(S.members || []).map(m => `<button class="ml" data-a="iam" data-id="${m.id}">${ic('user')}${esc(m.name)}<span class="mut" style="margin-left:auto">${ROLES[m.role] || m.role}</span></button>`).join('')}<div class="day">Jemand anderes</div><form data-form="member">${F.member.f.map(field).join('')}<button class="btn p w" type="submit">Hinzufügen</button></form>`,
+    `<p class="mut">Damit alle sehen, wer was gemacht hat. Wird nur auf diesem Gerät gemerkt.</p>${(S.members || []).map(m => `<button class="ml" data-a="iam" data-id="${m.id}">${ic('user')}${esc(m.name)}<span class="mut" style="margin-left:auto">${esc(ROLES[m.role] || m.role)}</span></button>`).join('')}<div class="day">Jemand anderes</div><form data-form="member">${F.member.f.map(field).join('')}<button class="btn p w" type="submit">Hinzufügen</button></form>`,
     1,
   );
 const voted = () => {
@@ -107,7 +110,13 @@ const F = {
       ['text', 'Artikel', 'text', '', 1],
       ['qty', 'Menge (optional)', 'text', ''],
     ],
-    ok: d => S.items.push({ id: uid(), list: S.cur, text: d.text.trim(), qty: d.qty.trim(), done: false, by: who() }),
+    ok: d => {
+      if (!S.lists.some(l => l.id === S.cur)) {
+        if (!S.lists.length) S.lists.push({ id: uid(), name: 'Allgemein' });
+        S.cur = S.lists[0].id;
+      }
+      S.items.push({ id: uid(), list: S.cur, text: d.text.trim(), qty: d.qty.trim(), done: false, by: who() });
+    },
   },
   list: {
     t: 'Neue Liste',
@@ -122,7 +131,7 @@ const F = {
     t: 'Termin hinzufügen',
     f: [
       ['title', 'Titel', 'text', '', 1],
-      ['date', 'Datum', 'date', today(), 1],
+      ['date', 'Datum', 'date', () => today(), 1],
       ['time', 'Uhrzeit (optional)', 'time', ''],
       [
         'rep',
@@ -156,7 +165,7 @@ const F = {
     f: [
       ['title', 'Bezeichnung', 'text', '', 1],
       ['days', 'Intervall in Tagen', 'number', '90', 1, 'min="1" max="3650" inputmode="numeric"'],
-      ['last', 'Zuletzt erledigt', 'date', today(), 1],
+      ['last', 'Zuletzt erledigt', 'date', () => today(), 1],
     ],
     ok: d => S.maint.push({ id: uid(), title: d.title.trim(), days: Math.max(1, +d.days || 1), last: d.last }),
   },
@@ -166,7 +175,7 @@ const F = {
       ['name', 'Name', 'text', '', 1],
       ['room', 'Raum', 'text', '', 1],
       ['days', 'Gießen alle (Tage)', 'number', '7', 1, 'min="1" max="365" inputmode="numeric"'],
-      ['last', 'Zuletzt gegossen', 'date', today(), 1],
+      ['last', 'Zuletzt gegossen', 'date', () => today(), 1],
     ],
     ok: d =>
       S.plants.push({
@@ -254,12 +263,7 @@ const F = {
     t: 'Rezept hinzufügen', // Formular: recForm() in essen.js (Neu & Anpassen)
     f: [['name', 'Name', 'text', '', 1]],
     ok: d => {
-      const lines = x =>
-          (x || '')
-            .split('\n')
-            .map(y => y.trim())
-            .filter(Boolean),
-        tags = TAGS.map(t => t[0]).filter(t => d['tag_' + t]);
+      const tags = TAGS.map(t => t[0]).filter(t => d['tag_' + t]);
       if (!tags.some(t => MEAT.includes(t))) tags.unshift('veggie');
       const o = {
         name: d.name.trim(),
@@ -269,8 +273,9 @@ const F = {
         health: +d.health || 60,
         region: d.region || 'int',
         season: Object.keys(SEAS).filter(k => d['sea_' + k]),
-        ing: lines(d.ing),
-        steps: lines(d.steps),
+        serv: Math.min(24, Math.max(1, Math.round(+d.serv) || 2)),
+        ing: ingLines(d.ing),
+        steps: stepLines(d.steps),
       };
       const r = d.id && rec(d.id);
       if (r) {
@@ -306,7 +311,7 @@ const field = f => {
   const v = typeof f[3] === 'function' ? f[3]() : f[3];
   return f[2] === 'textarea'
     ? `<label class="fld">${f[1]}<textarea name="${f[0]}" rows="4" maxlength="600">${esc(v)}</textarea></label>`
-    : `<label class="fld">${f[1]}${f[2] === 'select' ? `<select name="${f[0]}">${(typeof f[5] === 'function' ? f[5]() : f[5]).map(o => `<option value="${o[0]}"${o[0] === f[3] ? ' selected' : ''}>${o[1]}</option>`).join('')}</select>` : `<input name="${f[0]}" type="${f[2]}" value="${esc(v)}"${f[4] ? ' required' : ''} ${f[5] || ''} autocomplete="off" maxlength="80">`}</label>`;
+    : `<label class="fld">${f[1]}${f[2] === 'select' ? `<select name="${f[0]}">${(typeof f[5] === 'function' ? f[5]() : f[5]).map(o => `<option value="${esc(o[0])}"${o[0] === v ? ' selected' : ''}>${esc(o[1])}</option>`).join('')}</select>` : `<input name="${f[0]}" type="${f[2]}" value="${esc(v)}"${f[4] ? ' required' : ''} ${(typeof f[5] === 'function' ? f[5]() : f[5]) || ''} autocomplete="off" maxlength="80">`}</label>`;
 };
 /* Blatt & Zurück-Taste: Beim Öffnen ein eigener Verlaufseintrag, damit Android-Zurück zuerst das Blatt
    schliesst. Schliesst man es in der App, wird der Eintrag wieder entfernt (history.back, Ereignis ignoriert).
@@ -366,7 +371,7 @@ const form = k =>
     ? recForm()
     : openSheet(
         F[k].t,
-        `<form data-form="${k}" autocomplete="off">${F[k].f.map(field).join('')}<button class="btn p w" type="submit">Hinzufügen</button></form>`,
+        `<form data-form="${k}" autocomplete="off">${F[k].f.map(field).join('')}${F[k].x ? F[k].x() : ''}<button class="btn p w" type="submit">${F[k].b || 'Hinzufügen'}</button></form>`,
       );
 const toast = (m, undo) => {
   $('#tw').innerHTML =
@@ -378,6 +383,12 @@ const toast = (m, undo) => {
   }, 5000);
 };
 /* ---- Rendering ---- */
+// Waagrecht scrollbare Chip-Reihen: Rand ausblenden, wo es weitergeht
+const fadeRow = el => {
+  el.classList.toggle('ovl', el.scrollLeft > 4);
+  el.classList.toggle('ovr', el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+};
+const fadeRows = () => document.querySelectorAll('.chips:not(.wrap)').forEach(fadeRow);
 let cur = 'uebersicht',
   last = '';
 const route = () => {
@@ -404,9 +415,13 @@ const render = () => {
   const a = $('#ha');
   a.hidden = !m.add;
   a.innerHTML = ic('plus');
+  const rows = '#app .chips:not(.wrap)',
+    keep = last === cur ? [...document.querySelectorAll(rows)].map(x => x.scrollLeft) : [];
   $('#app').innerHTML =
     m.render() +
-    `<p class="foot">${window.HomeSync && HomeSync.configured() ? 'Gemeinsame Daten – synchronisiert' : 'Beispieldaten – alles wird lokal auf diesem Gerät gespeichert'} · Version ${esc(window.APP_VERSION || '?')}</p>`;
+    (home
+      ? `<p class="foot">${window.HomeSync && HomeSync.configured() ? 'Gemeinsame Daten – synchronisiert' : 'Beispieldaten – alles wird lokal auf diesem Gerät gespeichert'} · Version ${esc(window.APP_VERSION || '?')}</p>`
+      : '');
   $('#nav').innerHTML = TABS.map(id => {
     const x = modules.find(y => y.id === id);
     return `<a href="#${id}"${cur === id || (id === 'uebersicht' && MORE.includes(cur)) ? ' aria-current="page"' : ''}>${ic(x.icon)}${x.title}</a>`;
@@ -415,6 +430,8 @@ const render = () => {
     scrollTo(0, 0);
     last = cur;
   }
+  document.querySelectorAll(rows).forEach((x, i) => keep[i] && (x.scrollLeft = keep[i]));
+  fadeRows();
 };
 let from = ''; // vorherige Seite, nur bei Navigation innerhalb der App (für den Zurück-Knopf)
 const go = ev => {

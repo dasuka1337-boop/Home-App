@@ -2,6 +2,16 @@
    Teil der App (js/app/*.js). Alle Dateien teilen sich einen gemeinsamen Gültigkeitsbereich und
    werden in index.html in fester Reihenfolge geladen. */
 /* ---- Aktionen ---- */
+// Ausgeblendete Kacheln bleiben über die Einstellungen erreichbar
+const hiddenTiles = () => {
+  const L = layout().th.filter(id => MORE.includes(id));
+  return L.length
+    ? `<div class="day">Ausgeblendete Kacheln</div>${L.map(id => {
+        const x = modules.find(m => m.id === id);
+        return `<a class="ml" href="#${id}">${ic(x.icon)}${x.title}</a>`;
+      }).join('')}`
+    : '';
+};
 const A = {
   add() {
     const m = modules.find(x => x.id === cur);
@@ -28,18 +38,15 @@ const A = {
   more() {
     openSheet(
       'Einstellungen',
-      `<div class="day" style="margin-top:0">Personen</div><p class="mut">Du bist <b>${esc(who() || 'noch niemand')}</b>. Im Haushalt: ${(S.members || []).map(m => esc(m.name) + ' (' + (ROLES[m.role] || m.role) + ')').join(', ')}</p><button class="btn w" data-a="whoami">Person wechseln</button>${shareHtml()}${pushHtml()}<div class="day">Darstellung</div><div class="row">${[
+      `<div class="day" style="margin-top:0">Personen</div><p class="mut">Du bist <b>${esc(who() || 'noch niemand')}</b>. Im Haushalt: ${(S.members || []).map(m => esc(m.name) + ' (' + esc(ROLES[m.role] || m.role) + ')').join(', ')}</p><button class="btn w" data-a="whoami">Person wechseln</button>${shareHtml()}${pushHtml()}${hiddenTiles()}<div class="day">Darstellung</div><div class="seg2">${[
         ['auto', 'Auto'],
         ['light', 'Hell'],
         ['dark', 'Dunkel'],
       ]
-        .map(
-          t =>
-            `<button class="chip grow" aria-pressed="${S.theme === t[0]}" data-a="theme" data-id="${t[0]}">${t[1]}</button>`,
-        )
+        .map(t => `<button aria-pressed="${S.theme === t[0]}" data-a="theme" data-id="${t[0]}">${t[1]}</button>`)
         .join(
           '',
-        )}</div><div class="it" style="margin-top:10px"><span class="grow"><b>Haptisches Feedback</b><div class="mut">Vibration beim Tippen</div></span>${sw(!window.haptic || haptic.enabled(), 'haptoggle', 'hap', 'Haptisches Feedback')}</div><p class="mut" style="text-align:center;margin-top:18px">Forest Wohnung · Version ${esc(window.APP_VERSION || '?')} (${esc(window.APP_BUILD || '')})</p>`,
+        )}</div><div class="it"><span class="grow"><b>Haptisches Feedback</b><div class="mut">Vibration beim Tippen</div></span>${sw(!window.haptic || haptic.enabled(), 'haptoggle', 'hap', 'Haptisches Feedback')}</div><p class="mut" style="text-align:center;margin-top:18px">Forest Wohnung · Version ${esc(window.APP_VERSION || '?')} (${esc(window.APP_BUILD || '')})</p>`,
     );
   },
   theme(el) {
@@ -86,6 +93,7 @@ const A = {
   },
   tick(el) {
     const i = S.items.find(x => x.id === el.dataset.id);
+    if (!i) return render();
     i.done = !i.done;
     i.doneBy = i.done ? who() : '';
     save();
@@ -125,6 +133,7 @@ const A = {
   },
   istat(el) {
     const w = S.ideas.find(x => x.id === el.dataset.id);
+    if (!w) return render();
     const o = ['neu', 'geplant', 'fertig'];
     w.status = o[(o.indexOf(w.status || 'neu') + 1) % 3];
     save();
@@ -153,6 +162,7 @@ const A = {
   },
   donem(el) {
     const m = S.maint.find(x => x.id === el.dataset.id);
+    if (!m) return render();
     m.last = today();
     m.lastBy = who();
     save();
@@ -160,6 +170,7 @@ const A = {
   },
   water(el) {
     const p = S.plants.find(x => x.id === el.dataset.id);
+    if (!p) return render();
     p.last = today();
     p.lastBy = who();
     save();
@@ -168,6 +179,7 @@ const A = {
   task(el) {
     const t = S.tasks.find(x => x.id === el.dataset.id),
       H = (S.history = S.history || []);
+    if (!t) return render();
     if (isDone(t)) {
       t.done = '';
       t.doneBy = '';
@@ -257,6 +269,14 @@ const A = {
     const l = layout(),
       id = el.dataset.id;
     l.hidden = l.hidden.includes(id) ? l.hidden.filter(x => x !== id) : l.hidden.concat(id);
+    setLayout(l);
+    dashSheet();
+    render();
+  },
+  ttog(el) {
+    const l = layout(),
+      id = el.dataset.id;
+    l.th = l.th.includes(id) ? l.th.filter(x => x !== id) : l.th.concat(id);
     setLayout(l);
     dashSheet();
     render();

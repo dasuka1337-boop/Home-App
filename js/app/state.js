@@ -47,6 +47,8 @@ const seed = () => {
       ['Orchidee', 'Bad', 7, -2],
     ].map(x => ({ id: uid(), name: x[0], room: x[1], days: x[2], last: a(x[3]) })),
     ideas: [],
+    moments: [],
+    bucket: [],
     history: [],
     recipes: [],
     recDel: [],
@@ -85,13 +87,26 @@ try {
   S = JSON.parse(localStorage.getItem(K));
 } catch (e) {}
 S = Object.assign(seed(), S && typeof S === 'object' ? S : {});
+/* Standard-Rezepte, die dieses Gerät in diesem Haushalt schon einmal angelegt hat. Fehlt so eines später,
+   wurde es bewusst gelöscht (auch auf dem anderen Handy) – dann nicht wieder anlegen. */
+const SEEDK = () =>
+  'forestHome.seeded.' + ((window.HomeSync && HomeSync.configured() && HomeSync.fullCode()) || 'local');
 const migR = (add = true) => {
   let ch = false;
   S.recipes = S.recipes || [];
   const del = S.recDel || [];
+  let seeded = null;
+  try {
+    seeded = JSON.parse(localStorage.getItem(SEEDK()) || 'null');
+  } catch (e) {}
+  const known = new Set(seeded || []);
   RSEED.forEach(b => {
     const x = S.recipes.find(r => r.id === b.id);
     if (x) {
+      if (!x.serv) {
+        x.serv = b.serv; // neues Feld: Portionen (auch bei angepassten Rezepten ergänzen)
+        ch = true;
+      }
       if (!x.by && !x.ed && x.name === b.name) {
         if (!x.steps || !x.steps.length) {
           x.steps = b.steps.slice();
@@ -106,11 +121,14 @@ const migR = (add = true) => {
           ch = true;
         }
       }
-    } else if (add && !del.includes(b.id)) {
+    } else if (add && !del.includes(b.id) && !(seeded && known.has(b.id))) {
       S.recipes.push(JSON.parse(JSON.stringify(b)));
       ch = true;
     }
   });
+  try {
+    localStorage.setItem(SEEDK(), JSON.stringify(RSEED.map(b => b.id)));
+  } catch (e) {}
   return ch;
 };
 if (!(window.HomeSync && HomeSync.configured())) migR();
@@ -174,14 +192,41 @@ const isDone = t =>
   t.freq === 'd' ? t.done === today() : t.freq === 'w' ? !!t.done && wk(t.done) === wk(today()) : !!t.done;
 const FQ = { d: 'täglich', w: 'wöchentlich', o: 'einmalig' };
 const dev = id => S.devices.find(x => x.id === id);
-const empty = t => `<p class="empty">${t}</p>`;
+const empty = (t, i, b) =>
+  `<div class="empty">${i ? `<span class="eic">${ic(i)}</span>` : ''}<p>${t}</p>${b ? `<button class="btn p" data-a="add">${ic('plus')}${b}</button>` : ''}</div>`;
+/* Löschen mit „Rückgängig“: gemerkt werden nur die geänderten Bereiche. Beim Rückgängigmachen kommen die
+   gelöschten Einträge zurück, alles andere (auch Änderungen vom anderen Handy in der Zwischenzeit) bleibt. */
 const del = (fn, msg) => {
-  const snap = JSON.stringify(S);
+  const before = {};
+  Object.keys(S).forEach(k => (before[k] = JSON.stringify(S[k])));
   fn();
+  const keys = [...new Set(Object.keys(S).concat(Object.keys(before)))].filter(k => JSON.stringify(S[k]) !== before[k]),
+    old = {},
+    added = {};
+  keys.forEach(k => {
+    old[k] = before[k] === undefined ? undefined : JSON.parse(before[k]);
+    if (Array.isArray(old[k]) && Array.isArray(S[k])) {
+      const ids = new Set(old[k].map(x => x && x.id));
+      added[k] = S[k].filter(x => x && x.id && !ids.has(x.id)).map(x => x.id);
+    }
+  });
   save();
   render();
   toast(msg || 'Gelöscht', () => {
-    S = JSON.parse(snap);
+    keys.forEach(k => {
+      const o = old[k],
+        c = S[k];
+      if (Array.isArray(o) && Array.isArray(c) && o.every(x => x && typeof x === 'object' && x.id)) {
+        const rm = new Set(added[k] || []);
+        const now = c.filter(x => !(x && rm.has(x.id))),
+          have = new Set(now.map(x => x && x.id));
+        o.forEach((x, i) => {
+          if (!have.has(x.id)) now.splice(Math.min(i, now.length), 0, x);
+        });
+        S[k] = now;
+      } else S[k] = o;
+    });
+    if (S.lists && S.lists.length && !S.lists.some(l => l.id === S.cur)) S.cur = S.lists[0].id;
     save();
     render();
   });

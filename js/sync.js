@@ -25,6 +25,8 @@ window.HomeSync = (function () {
     'recipes',
     'meals',
     'away',
+    'moments',
+    'bucket',
   ];
   const META = '_meta'; // alles andere (z. B. Protokoll) als Ganzes
   const CODE_KEY = 'forestHome.household';
@@ -46,7 +48,7 @@ window.HomeSync = (function () {
   try {
     const q = new URLSearchParams(location.search).get('haushalt');
     if (q && /^[a-z0-9]{8,40}$/i.test(q)) {
-      localStorage.setItem(CODE_KEY, q);
+      localStorage.setItem(CODE_KEY, q.toLowerCase());
       history.replaceState(null, '', location.pathname + location.hash); // Code nicht in der Adresszeile lassen
     }
     code = localStorage.getItem(CODE_KEY);
@@ -210,7 +212,12 @@ window.HomeSync = (function () {
       // noch leer: alte Version (v1) übernehmen, sonst lokale Daten
       try {
         const old = await fetch(base() + '/state.json').then(r => r.json());
-        if (old && old.json) Object.assign(S, JSON.parse(old.json));
+        if (old && old.json) {
+          const o = JSON.parse(old.json);
+          delete o.cur; // Geräte-Einstellungen nicht übernehmen
+          delete o.theme;
+          Object.assign(S, o);
+        }
       } catch (e) {}
       shadow = {};
     }
@@ -330,13 +337,17 @@ window.HomeSync = (function () {
     },
     fullCode: () => code || '',
     /* Einem anderen Haushalt beitreten: Code oder ganzer Einladungslink. Danach lädt die App neu und übernimmt dessen Daten. */
+    /* Code aus Eingabe lesen: ganzer Einladungslink (…?haushalt=CODE) oder nur der Code */
+    parseCode(input) {
+      const t = String(input || '').trim(),
+        m = t.match(/[?&]haushalt=([a-z0-9]{8,40})\b/i) || t.match(/^([a-z0-9]{8,40})$/i);
+      return m ? m[1].toLowerCase() : null;
+    },
     join(input) {
-      const m = String(input || '')
-        .trim()
-        .match(/(?:haushalt=)?([a-z0-9]{8,40})\s*$/i);
-      if (!m) return false;
+      const c = this.parseCode(input);
+      if (!c) return false;
       try {
-        localStorage.setItem(CODE_KEY, m[1]);
+        localStorage.setItem(CODE_KEY, c);
         localStorage.removeItem('forestHome.push');
       } catch (e) {
         return false;
