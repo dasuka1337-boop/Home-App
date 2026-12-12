@@ -163,7 +163,7 @@ const a=$('#ha');a.hidden=!m.add;a.innerHTML=ic('plus');
 $('#app').innerHTML=m.render()+`<p class="foot">${window.HomeSync&&HomeSync.configured()?'Gemeinsame Daten – synchronisiert':'Beispieldaten – alles wird lokal auf diesem Gerät gespeichert'} · Version ${esc(window.APP_VERSION||'?')}</p>`;
 $('#nav').innerHTML=TABS.map(id=>{const x=modules.find(y=>y.id===id);return`<a href="#${id}"${cur===id?' aria-current="page"':''}>${ic(x.icon)}${x.title}</a>`}).join('')+`<button data-a="more"${MORE.includes(cur)?' aria-current="page"':''}>${ic('more')}Mehr</button>`;
 if(last!==cur){scrollTo(0,0);last=cur}};
-const go=()=>{const prev=cur;cur=route();render();if(prev!==cur){const a=$('#app');a.classList.remove('enter');void a.offsetWidth;a.classList.add('enter');window.scrollTo(0,0)}};
+const go=()=>{const prev=cur;cur=route();render();if(prev!==cur)window.scrollTo(0,0)};
 /* ---- Gemeinsam nutzen ---- */
 const shareHtml=()=>{const H=window.HomeSync;if(!H||!H.configured())return`<div class="day">Gemeinsam nutzen</div><p class="mut">Noch nicht eingerichtet – Daten bleiben auf diesem Gerät.</p>`;
 return`<div class="day">Gemeinsam nutzen</div><p class="mut">Status: <span id="syncst">${esc(H.status())}</span>. Wer den Einladungslink öffnet, sieht dieselben Listen, Termine und Aufgaben.</p><button class="btn p w" data-a="invite">Einladungslink teilen</button>`};
@@ -217,7 +217,7 @@ document.addEventListener('input',e=>{const r=e.target.closest('[data-r]');if(r)
 document.addEventListener('change',e=>{const r=e.target.closest('[data-r]');if(r){hap('select');act(r.dataset.id,r.dataset.r,r.value);render()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sh').hidden)close()});
 window.addEventListener('hashchange',go);
-theme();go();document.querySelector('#app').classList.add('enter');
+theme();go();
 Promise.resolve().then(()=>homeApi.scenes&&homeApi.scenes()).then(r=>{SCN=r||[];if(cur==='uebersicht')render()}).catch(()=>{});
 loadSens();setInterval(loadSens,30000);
 if(!me())setTimeout(()=>{if(!me()&&$('#sh').hidden)pickWho()},1200);

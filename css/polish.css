@@ -62,13 +62,6 @@ main{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
 .sw[aria-checked=true]:active::after{transform:translateX(14px)}
 input[type=range]{accent-color:var(--g2)}
 
-/* Listen-Einträge erscheinen weich */
-.it{transition:background-color .2s}
-.enter>*{animation:rise .42s var(--ease) both}
-.enter>*:nth-child(2){animation-delay:.03s}.enter>*:nth-child(3){animation-delay:.06s}.enter>*:nth-child(4){animation-delay:.09s}
-.enter>*:nth-child(5){animation-delay:.12s}.enter>*:nth-child(6){animation-delay:.15s}.enter>*:nth-child(n+7){animation-delay:.18s}
-@keyframes rise{from{opacity:0;transform:translateY(10px)}}
-
 /* Blatt von unten: Feder + Hintergrund blendet ein */
 .bd{background:#0a120d8c;animation:fade .25s var(--ease)}
 @supports (backdrop-filter:blur(1px)){.bd{backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}}
@@ -93,4 +86,18 @@ input[type=range]{accent-color:var(--g2)}
 .badge{border-radius:999px;padding:3px 10px}
 .ban{border-radius:18px}
 
-@media(prefers-reduced-motion:reduce){.enter>*{animation:none}}
+
+/* 3D-Rahmen für Kacheln: Lichtkante oben, Schattenkante unten, Tiefe */
+.card,.stat,.scb,.ban{
+border:1px solid light-dark(#e6e1d3,#2a3a2f);
+border-bottom-width:3px;border-bottom-color:light-dark(#d6d0be,#0a110c);
+background-image:linear-gradient(180deg,light-dark(#ffffff,#1d2a21) 0%,light-dark(#fbf9f3,#172219) 100%);
+box-shadow:
+ inset 0 1px 0 light-dark(#ffffff,#ffffff17),
+ inset 0 -1px 0 light-dark(#0000000a,#00000040),
+ 0 1px 2px light-dark(#1f3d2b14,#0006),
+ 0 10px 24px -14px light-dark(#1f3d2b59,#000c)}
+.stat:active,.scb:active{transform:translateY(2px) scale(.98);border-bottom-width:1px;margin-bottom:2px}
+.scb{margin-bottom:2px}
+.ban{background-image:none}
+.card.due{background-image:none;border-bottom-color:light-dark(#c98a2a,#7a5414)}
