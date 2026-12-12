@@ -26,7 +26,7 @@ items:[['l1','Milch','2 l'],['l1','Eier','10'],['l1','Vollkornbrot','1'],['l1','
 events:[[0,'17:00','Paket beim Nachbarn abholen',''],[1,'09:30','Handwerker: Wasserhahn Küche','Schlüssel bereitlegen'],[3,'14:15','Zahnarzt','Kontrolle'],[6,'','Geburtstag Oma','Kuchen mitbringen'],[9,'10:00','Zählerablesung Vermieter','']].map(x=>({id:uid(),date:a(x[0]),time:x[1],title:x[2],note:x[3]})),
 maint:[['Heizung entlüften',180,-190],['Rauchmelder testen',30,-12],['Filter Dunstabzug reinigen',90,-80],['Entkalken Kaffeemaschine',60,-61],['Siphon Waschbecken reinigen',120,-30]].map(x=>({id:uid(),title:x[0],days:x[1],last:a(x[2])})),
 plants:[['Monstera','Wohnzimmer',7,-7],['Ficus','Wohnzimmer',10,-4],['Küchenkräuter','Küche',3,-4],['Bogenhanf','Schlafzimmer',14,-5],['Orchidee','Bad',7,-2]].map(x=>({id:uid(),name:x[0],room:x[1],days:x[2],last:a(x[3])})),
-ideas:[],
+ideas:[],history:[],
 members:[{id:'m1',name:'Philipp',role:'user'},{id:'m2',name:'Geraldine',role:'user'}],
 tasks:[['Geschirrspüler ausräumen','d',''],['Bett lüften','d',t],['Müll rausbringen','w',''],['Staubsaugen','w',a(-8)],['Bad putzen','w',a(-9)],['Glühbirne im Flur wechseln','o','']].map(x=>({id:uid(),title:x[0],freq:x[1],done:x[2]})),
 devices:[{id:'l1',type:'light',room:'Wohnzimmer',name:'Stehlampe',on:true,val:70},{id:'l2',type:'light',room:'Küche',name:'Deckenlicht',on:false,val:100},{id:'l3',type:'light',room:'Schlafzimmer',name:'Nachttischlampe',on:false,val:40},
@@ -60,7 +60,11 @@ const sw=(on,a,id,label)=>`<button class="sw" role="switch" aria-checked="${on}"
 const chk=(on,a,id,label)=>`<button class="chk" role="checkbox" aria-checked="${on}" aria-label="${esc(label)}" data-a="${a}" data-id="${id}"><i>${ic('chk')}</i></button>`;
 const delb=(a,id,l)=>`<button class="ib" data-a="${a}" data-id="${id}" aria-label="${esc(l)} löschen">${ic('trash')}</button>`;
 /* ---- Module ---- */
-const evs=()=>S.events.filter(e=>e.date>=today()).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+const REP={w:'wöchentlich','2w':'alle 2 Wochen',m:'monatlich',y:'jährlich'};
+const nextOcc=(d,r)=>{const x=D(d);if(r==='w')x.setDate(x.getDate()+7);else if(r==='2w')x.setDate(x.getDate()+14);else if(r==='m')x.setMonth(x.getMonth()+1);else if(r==='y')x.setFullYear(x.getFullYear()+1);return iso(x)};
+const evs=(days=90)=>{const t=today(),end=addD(t,days),out=[];
+S.events.forEach(e=>{if(!e.rep){if(e.date>=t)out.push(e);return}let d=e.date,g=0;while(d<t&&g++<2000)d=nextOcc(d,e.rep);while(d<=end&&g++<2200){out.push(Object.assign({},e,{date:d,occ:d!==e.date}));d=nextOcc(d,e.rep)}});
+return out.sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')))};
 const evRow=e=>`<div class="it"><div class="grow"><b>${esc(e.title)}</b><div class="mut">${e.time?esc(e.time)+' Uhr':'ganztägig'}${e.note?' · '+esc(e.note):''}${e.by?' · '+esc(e.by):''}</div></div></div>`;
 const modules=[
 {id:'uebersicht',title:'Übersicht',icon:'home',add:'quick',render(){
@@ -76,7 +80,7 @@ return`<div class="chips" role="group" aria-label="Listen">${S.lists.map(l=>`<bu
 <div class="row" style="flex-wrap:wrap">${dn.length?`<button class="btn grow" data-a="clear">Erledigte löschen</button>`:''}${S.lists.length>1?`<button class="btn grow" data-a="dellist">Liste löschen</button>`:''}</div>`}},
 {id:'termine',title:'Termine',icon:'cal',add:'event',render(){
 const l=evs(),days=[...new Set(l.map(e=>e.date))];
-return days.length?days.map(d=>`<div class="day">${esc(dayLbl(d))}</div><section class="card">${l.filter(e=>e.date===d).map(e=>`<div class="it"><div class="grow"><b>${esc(e.title)}</b><div class="mut">${e.time?esc(e.time)+' Uhr':'ganztägig'}${e.note?' · '+esc(e.note):''}${e.by?' · '+esc(e.by):''}</div></div>${delb('delev',e.id,e.title)}</div>`).join('')}</section>`).join(''):`<section class="card">${empty('Keine anstehenden Termine')}</section>`}},
+return days.length?days.map(d=>`<div class="day">${esc(dayLbl(d))}</div><section class="card">${l.filter(e=>e.date===d).map(e=>`<div class="it"><div class="grow"><b>${esc(e.title)}</b><div class="mut">${e.time?esc(e.time)+' Uhr':'ganztägig'}${e.rep?' · ↻ '+REP[e.rep]:''}${e.note?' · '+esc(e.note):''}${e.by?' · '+esc(e.by):''}</div></div>${delb('delev',e.id,e.title+(e.rep?' (Serie)':''))}</div>`).join('')}</section>`).join(''):`<section class="card">${empty('Keine anstehenden Termine')}</section>`}},
 {id:'wartung',title:'Wartung',icon:'wr',add:'maint',render(){
 return[...S.maint].sort((a,b)=>left(a)-left(b)).map(m=>{const n=left(m),d=n<=0;return`<section class="card ${d?'due':''}"><div class="row"><h3 class="grow">${esc(m.title)}</h3>${delb('delm',m.id,m.title)}</div>
 <span class="badge ${d?'d':''}">${lbl(n)}</span><div class="bar ${d?'d':''}" role="progressbar" aria-valuenow="${pct(m)}" aria-valuemin="0" aria-valuemax="100" aria-label="Intervall"><i style="width:${pct(m)}%"></i></div>
@@ -91,7 +95,8 @@ return`<div class="ban">${ic('idea')}<span>Was soll die App noch können? Wünsc
 (['neu','geplant','fertig'].map(st=>{const l=L.filter(w=>(w.status||'neu')===st).sort((a,b)=>(b.votes||0)-(a.votes||0));return l.length?`<div class="day">${IST[st]}</div><section class="card">${l.map(one).join('')}</section>`:''}).join('')||`<section class="card">${empty('Noch keine Wünsche – tippe auf +')}</section>`)
 +(L.some(w=>w.status!=='fertig')?`<button class="btn w" data-a="ideacopy" style="margin-top:12px">Offene Wünsche kopieren</button>`:'')}},
 {id:'aufgaben',title:'Aufgaben',icon:'list',add:'task',render(){
-return['d','w','o'].map(f=>{const l=S.tasks.filter(t=>t.freq===f);return l.length?`<div class="day">${FQ[f]}</div><section class="card">${l.map(t=>`<div class="it ${isDone(t)?'done':''}">${chk(isDone(t),'task',t.id,t.title)}<div class="grow">${esc(t.title)}${isDone(t)?von(t.doneBy,'erledigt von '):''}</div>${delb('delt',t.id,t.title)}</div>`).join('')}</section>`:''}).join('')||`<section class="card">${empty('Keine Aufgaben')}</section>`}},
+const mine=S.tasks.filter(t=>!isDone(t)&&me()&&t.as===me().id);
+return taskStats()+['d','w','o'].map(f=>{const l=S.tasks.filter(t=>t.freq===f);return l.length?`<div class="day">${FQ[f]}</div><section class="card">${l.map(t=>`<div class="it ${isDone(t)?'done':''}">${chk(isDone(t),'task',t.id,t.title)}<div class="grow">${esc(t.title)}${isDone(t)?von(t.doneBy,'erledigt von ')+(t.rot&&mName(t.as)?`<div class="mut by">als Nächstes: ${esc(mName(t.as))}</div>`:''):`<button class="by asb" data-a="tas" data-id="${t.id}" aria-label="Zuständigkeit ändern">${asLbl(t)}</button>`}</div>${delb('delt',t.id,t.title)}</div>`).join('')}</section>`:''}).join('')||`<section class="card">${empty('Keine Aufgaben')}</section>`}},
 {id:'steuerung',title:'Steuerung',icon:'rc',render(){
 const rooms=[...new Set(S.devices.map(d=>d.room))];
 const one=d=>{const n=esc(d.name);
@@ -105,6 +110,13 @@ const card=(t,link,lt,html)=>`<section class="card"><div class="hd"><h3>${t}</h3
 const co2c=v=>v<800?['gut','ok']:v<1200?['mittel','d']:['lüften!','bad'];
 const WIDGETS=[
 {id:'termine',t:'Nächste Termine',r:()=>{const e3=evs().slice(0,3);return card('Nächste Termine','termine','Alle',e3.length?e3.map(e=>`<div class="it"><div class="grow"><b>${esc(e.title)}</b><div class="mut">${dayLbl(e.date)}${e.time?', '+esc(e.time)+' Uhr':''}</div></div></div>`).join(''):empty('Keine anstehenden Termine'))}},
+{id:'woche',t:'Diese Woche',r:()=>{const t=today(),end=addD(t,6),L=[];
+evs(7).filter(e=>e.date<=end).forEach(e=>L.push({d:e.date,s:(e.time||'99'),i:'cal',h:`<b>${esc(e.title)}</b>${e.time?' <span class="mut">'+esc(e.time)+'</span>':''}${e.rep?' <span class="mut">↻</span>':''}`}));
+S.plants.forEach(p=>{const d=addD(p.last,p.days);if(d<=end)L.push({d:d<t?t:d,s:'98',i:'leaf',h:`${esc(p.name)} gießen`})});
+S.maint.forEach(m=>{const d=addD(m.last,m.days);if(d<=end)L.push({d:d<t?t:d,s:'98',i:'wr',h:esc(m.title)})});
+if(me())S.tasks.filter(x=>!isDone(x)&&x.as===me().id).forEach(x=>L.push({d:t,s:'97',i:'list',h:`${esc(x.title)} <span class="who me">du</span>`}));
+L.sort((a,b)=>(a.d+a.s).localeCompare(b.d+b.s));const days=[...new Set(L.map(x=>x.d))];
+return card('Diese Woche','termine','Termine',L.length?days.map(d=>`<div class="wkd">${esc(dayLbl(d))}</div>`+L.filter(x=>x.d===d).map(x=>`<div class="it wki">${ic(x.i)}<div class="grow">${x.h}</div></div>`).join('')).join(''):empty('Nichts geplant'))}},
 {id:'zahlen',t:'Aufgaben & Einkauf',r:()=>{const tk=S.tasks.filter(t=>!isDone(t)).length,sh=S.items.filter(i=>!i.done).length;return`<div class="grid" style="margin-bottom:14px"><a class="stat" href="#aufgaben"><span class="mut">Offene Aufgaben</span><b>${tk}</b></a><a class="stat" href="#einkauf"><span class="mut">Einkauf offen</span><b>${sh}</b></a></div>`}},
 {id:'szenen',t:'Lichtszenen',r:()=>card('Lichtszenen','steuerung','Steuerung',SCN.length?`<div class="scn">${SCN.map(x=>`<button class="scb" data-a="scene" data-id="${esc(x.id)}">${ic(P[x.icon]?x.icon:'bulb')}<span>${esc(x.name)}</span></button>`).join('')}</div>`:empty('Keine Szenen'))},
 {id:'strom',t:'Stromverbrauch',r:()=>{const p=SENS&&SENS.power;if(!p)return card('Stromverbrauch','','',empty('Lade …'));const mx=Math.max(...p.hours,0.01);
@@ -117,14 +129,21 @@ return card('Luftqualität','','',a.map(x=>{const c=co2c(x.co2);return`<div clas
 ];
 const LAYOUT='forestHome.layout';
 const layout=()=>{let l;try{l=JSON.parse(localStorage.getItem(LAYOUT))}catch(e){}l=l&&Array.isArray(l.order)?l:{order:[],hidden:[]};
-const ids=WIDGETS.map(w=>w.id);l.order=l.order.filter(i=>ids.includes(i));ids.forEach(i=>{if(!l.order.includes(i))l.order.push(i)});l.hidden=l.hidden||[];return l};
+const ids=WIDGETS.map(w=>w.id);l.order=l.order.filter(i=>ids.includes(i));ids.forEach((i,k)=>{if(!l.order.includes(i))l.order.splice(Math.min(k,l.order.length),0,i)});l.hidden=l.hidden||[];return l};
 const setLayout=l=>{try{localStorage.setItem(LAYOUT,JSON.stringify(l))}catch(e){}};
 const dashSheet=()=>{const l=layout();openSheet('Übersicht anpassen',`<p class="mut">Gilt nur für dieses Gerät – so kann z. B. das Home-Assistant-Tablet anders aussehen als dein Handy.</p>`+l.order.map((id,i)=>{const w=WIDGETS.find(x=>x.id===id);return`<div class="it"><span class="grow"><b>${w.t}</b></span><button class="ib" data-a="wmove" data-id="${id}" data-v="-1" aria-label="${w.t} nach oben"${i?'':' disabled'}>${ic('up')}</button><button class="ib" data-a="wmove" data-id="${id}" data-v="1" aria-label="${w.t} nach unten"${i<l.order.length-1?'':' disabled'}><span style="display:inline-flex;transform:rotate(180deg)">${ic('up')}</span></button>${sw(!l.hidden.includes(id),'wtog',id,w.t+' anzeigen')}</div>`}).join(''),1)};
 let SENS=null,SCN=[];
 const loadSens=()=>Promise.resolve().then(()=>homeApi.sensors&&homeApi.sensors()).then(r=>{if(r){SENS=r;if(cur==='uebersicht'&&$('#sh').hidden)render()}}).catch(()=>{});
+/* ---- Putzplan: Zuständigkeit & Statistik ---- */
+const mName=id=>((S.members||[]).find(m=>m.id===id)||{}).name||'';
+const asLbl=t=>{const n=mName(t.as);if(!n)return'<span class="mut">Alle</span>';const mine=me()&&t.as===me().id;return`<span class="who${mine?' me':''}">${mine?'Du bist dran':esc(n)+' ist dran'}</span>${t.rot?' <span class="mut">· im Wechsel</span>':''}`};
+const taskStats=()=>{const H=S.history||[],w=wk(today()),m=today().slice(0,7),L=S.members||[];if(!L.length)return'';
+const cnt=f=>L.map(x=>({n:x.name,c:H.filter(h=>(h.byId?h.byId===x.id:h.by===x.name)&&f(h)).length}));
+const wkc=cnt(h=>wk(h.date)===w),moc=cnt(h=>h.date.slice(0,7)===m),mx=Math.max(1,...wkc.map(x=>x.c));
+return`<section class="card"><div class="hd"><h3>Diese Woche erledigt</h3></div>${wkc.map((x,i)=>`<div class="srow"><b>${esc(x.n)}</b><div class="sbar"><i style="width:${x.c/mx*100}%"></i></div><span class="snum">${x.c}</span></div>`).join('')}<div class="mut" style="margin-top:8px">Im Monat: ${moc.map(x=>esc(x.n)+' '+x.c).join(' · ')}</div></section>`};
 /* ---- Haptik ---- */
 const hap=k=>{try{window.haptic&&haptic(k)}catch(e){}};
-const HK={tick:'medium',task:'medium',dev:'medium',vote:'medium',temp:'select',theme:'select',list:'select',wtog:'select',wmove:'select',istat:'select',
+const HK={tas:'select',tick:'medium',task:'medium',dev:'medium',vote:'medium',temp:'select',theme:'select',list:'select',wtog:'select',wmove:'select',istat:'select',
 scene:'success',water:'success',donem:'success',iam:'success',delitem:'warn',delt:'warn',delev:'warn',delidea:'warn',dellist:'warn',delm:'warn',delp:'warn',clear:'warn',undo:'medium'};
 const TABS=['uebersicht','einkauf','termine','steuerung'],MORE=['wartung','pflanzen','aufgaben','wuensche'];
 const QUICK=[['item','Einkauf','cart'],['event','Termin','cal'],['task','Aufgabe','list'],['plant','Pflanze','leaf'],['maint','Wartung','wr'],['idea','Wunsch','idea']];
@@ -142,13 +161,13 @@ const fmtD=d=>d?new Date(d+'T12:00').toLocaleDateString('de-DE',{day:'numeric',m
 const F={
 item:{t:'Artikel hinzufügen',f:[['text','Artikel','text','',1],['qty','Menge (optional)','text','']],ok:d=>S.items.push({id:uid(),list:S.cur,text:d.text.trim(),qty:d.qty.trim(),done:false,by:who()})},
 list:{t:'Neue Liste',f:[['name','Name','text','',1]],ok:d=>{const l={id:uid(),name:d.name.trim()};S.lists.push(l);S.cur=l.id}},
-event:{t:'Termin hinzufügen',f:[['title','Titel','text','',1],['date','Datum','date',today(),1],['time','Uhrzeit (optional)','time',''],['note','Notiz (optional)','text','']],ok:d=>S.events.push({id:uid(),title:d.title.trim(),date:d.date,time:d.time,note:d.note.trim(),by:who()})},
+event:{t:'Termin hinzufügen',f:[['title','Titel','text','',1],['date','Datum','date',today(),1],['time','Uhrzeit (optional)','time',''],['rep','Wiederholen','select','',0,[['','nie'],['w','wöchentlich'],['2w','alle 2 Wochen'],['m','monatlich'],['y','jährlich']]],['note','Notiz (optional)','text','']],ok:d=>S.events.push({id:uid(),title:d.title.trim(),date:d.date,time:d.time,rep:d.rep||'',note:d.note.trim(),by:who()})},
 maint:{t:'Wartung hinzufügen',f:[['title','Bezeichnung','text','',1],['days','Intervall in Tagen','number','90',1,'min="1" max="3650" inputmode="numeric"'],['last','Zuletzt erledigt','date',today(),1]],ok:d=>S.maint.push({id:uid(),title:d.title.trim(),days:Math.max(1,+d.days||1),last:d.last})},
 plant:{t:'Pflanze hinzufügen',f:[['name','Name','text','',1],['room','Raum','text','',1],['days','Gießen alle (Tage)','number','7',1,'min="1" max="365" inputmode="numeric"'],['last','Zuletzt gegossen','date',today(),1]],ok:d=>S.plants.push({id:uid(),name:d.name.trim(),room:d.room.trim(),days:Math.max(1,+d.days||1),last:d.last})},
 idea:{t:'Funktion wünschen',f:[['title','Was soll die App können?','text','',1],['note','Details (optional)','textarea',''],['by','Dein Name','text',()=>{try{return who()||localStorage.getItem(NAME)||''}catch(e){return''}}]],ok:d=>{try{localStorage.setItem(NAME,d.by.trim())}catch(e){}(S.ideas=S.ideas||[]).push({id:uid(),title:d.title.trim(),note:(d.note||'').trim(),by:d.by.trim(),status:'neu',votes:0,created:today()})}},
-task:{t:'Aufgabe hinzufügen',f:[['title','Aufgabe','text','',1],['freq','Wiederholung','select','w',0,[['d','täglich'],['w','wöchentlich'],['o','einmalig']]]],ok:d=>S.tasks.push({id:uid(),title:d.title.trim(),freq:d.freq,done:'',by:who()})},
+task:{t:'Aufgabe hinzufügen',f:[['title','Aufgabe','text','',1],['freq','Wiederholung','select','w',0,[['d','täglich'],['w','wöchentlich'],['o','einmalig']]],['as','Zuständig','select','rot',0,()=>[['rot','Im Wechsel'],['all','Alle']].concat((S.members||[]).map(m=>[m.id,m.name]))]],ok:d=>S.tasks.push({id:uid(),title:d.title.trim(),freq:d.freq,done:'',by:who(),rot:d.as==='rot',as:d.as==='rot'?((me()||S.members[0]||{}).id||''):d.as==='all'?'':d.as})},
 member:{t:'Person hinzufügen',f:[['name','Name','text','',1]],ok:d=>{const m={id:uid(),name:d.name.trim(),role:'user'};(S.members=S.members||[]).push(m);try{localStorage.setItem(ME,m.id)}catch(e){}}}};
-const field=f=>{const v=typeof f[3]==='function'?f[3]():f[3];return f[2]==='textarea'?`<label class="fld">${f[1]}<textarea name="${f[0]}" rows="4" maxlength="600">${esc(v)}</textarea></label>`:`<label class="fld">${f[1]}${f[2]==='select'?`<select name="${f[0]}">${f[5].map(o=>`<option value="${o[0]}"${o[0]===f[3]?' selected':''}>${o[1]}</option>`).join('')}</select>`:`<input name="${f[0]}" type="${f[2]}" value="${esc(v)}"${f[4]?' required':''} ${f[5]||''} autocomplete="off" maxlength="80">`}</label>`};
+const field=f=>{const v=typeof f[3]==='function'?f[3]():f[3];return f[2]==='textarea'?`<label class="fld">${f[1]}<textarea name="${f[0]}" rows="4" maxlength="600">${esc(v)}</textarea></label>`:`<label class="fld">${f[1]}${f[2]==='select'?`<select name="${f[0]}">${(typeof f[5]==='function'?f[5]():f[5]).map(o=>`<option value="${o[0]}"${o[0]===f[3]?' selected':''}>${o[1]}</option>`).join('')}</select>`:`<input name="${f[0]}" type="${f[2]}" value="${esc(v)}"${f[4]?' required':''} ${f[5]||''} autocomplete="off" maxlength="80">`}</label>`};
 const openSheet=(title,html,nf)=>{$('#st').textContent=title;$('#sb').innerHTML=html;$('#sh').hidden=false;const i=!nf&&$('#sb input,#sb select,#sb a');if(i)setTimeout(()=>i.focus(),50)};
 const close=()=>{$('#sh').hidden=true;$('#sb').innerHTML=''};
 const form=k=>openSheet(F[k].t,`<form data-form="${k}">${F[k].f.map(field).join('')}<button class="btn p w" type="submit">Hinzufügen</button></form>`);
@@ -167,11 +186,14 @@ const go=()=>{const prev=cur;cur=route();render();if(prev!==cur)window.scrollTo(
 /* ---- Gemeinsam nutzen ---- */
 const shareHtml=()=>{const H=window.HomeSync;if(!H||!H.configured())return`<div class="day">Gemeinsam nutzen</div><p class="mut">Noch nicht eingerichtet – Daten bleiben auf diesem Gerät.</p>`;
 return`<div class="day">Gemeinsam nutzen</div><p class="mut">Status: <span id="syncst">${esc(H.status())}</span>. Wer den Einladungslink öffnet, sieht dieselben Listen, Termine und Aufgaben.</p><button class="btn p w" data-a="invite">Einladungslink teilen</button>`};
+/* ---- Erinnerungen (Push) ---- */
+const pushHtml=()=>{const P=window.HomePush;if(!P)return'';const b=P.blocker(),on=P.enabled();
+return`<div class="day">Erinnerungen</div><div class="it"><span class="grow"><b>Push-Erinnerungen</b><div class="mut">Termine, Gießen, Wartung und „Du bist dran“ – auch wenn die App zu ist</div></span>${b&&!on?'':sw(on,'pushtoggle','push','Push-Erinnerungen')}</div>${b&&!on?`<p class="mut">${esc(b)}</p>`:''}${window.HomeSync&&HomeSync.code()?`<button class="btn w ghost" data-a="pushcode" style="margin-top:6px">Haushalts-Code kopieren (für Einrichtung)</button>`:''}`};
 /* ---- Aktionen ---- */
 const A={
 add(){const m=modules.find(x=>x.id===cur);if(m.add==='quick')openSheet('Hinzufügen',QUICK.map(q=>`<button class="ml" data-a="qa" data-id="${q[0]}">${ic(q[2])}${q[1]}</button>`).join(''));else if(m.add)form(m.add)},
 qa(el){form(el.dataset.id)},close,undo(){toast.u&&toast.u();$('#tw').innerHTML=''},
-more(){openSheet('Mehr',MORE.map(id=>{const x=modules.find(y=>y.id===id);return`<a class="ml" href="#${id}">${ic(x.icon)}${x.title}</a>`}).join('')+`<div class="day">Personen</div><p class="mut">Du bist <b>${esc(who()||'noch niemand')}</b>. Im Haushalt: ${(S.members||[]).map(m=>esc(m.name)+' ('+(ROLES[m.role]||m.role)+')').join(', ')}</p><button class="btn w" data-a="whoami">Person wechseln</button>${shareHtml()}<div class="day">Darstellung</div><div class="row">${[['auto','Auto'],['light','Hell'],['dark','Dunkel']].map(t=>`<button class="chip grow" aria-pressed="${S.theme===t[0]}" data-a="theme" data-id="${t[0]}">${t[1]}</button>`).join('')}</div><div class="it" style="margin-top:10px"><span class="grow"><b>Haptisches Feedback</b><div class="mut">Vibration beim Tippen</div></span>${sw(!window.haptic||haptic.enabled(),'haptoggle','hap','Haptisches Feedback')}</div><p class="mut" style="text-align:center;margin-top:18px">Forest Wohnung · Version ${esc(window.APP_VERSION||'?')} (${esc(window.APP_BUILD||'')})</p>`)},
+more(){openSheet('Mehr',MORE.map(id=>{const x=modules.find(y=>y.id===id);return`<a class="ml" href="#${id}">${ic(x.icon)}${x.title}</a>`}).join('')+`<div class="day">Personen</div><p class="mut">Du bist <b>${esc(who()||'noch niemand')}</b>. Im Haushalt: ${(S.members||[]).map(m=>esc(m.name)+' ('+(ROLES[m.role]||m.role)+')').join(', ')}</p><button class="btn w" data-a="whoami">Person wechseln</button>${shareHtml()}${pushHtml()}<div class="day">Darstellung</div><div class="row">${[['auto','Auto'],['light','Hell'],['dark','Dunkel']].map(t=>`<button class="chip grow" aria-pressed="${S.theme===t[0]}" data-a="theme" data-id="${t[0]}">${t[1]}</button>`).join('')}</div><div class="it" style="margin-top:10px"><span class="grow"><b>Haptisches Feedback</b><div class="mut">Vibration beim Tippen</div></span>${sw(!window.haptic||haptic.enabled(),'haptoggle','hap','Haptisches Feedback')}</div><p class="mut" style="text-align:center;margin-top:18px">Forest Wohnung · Version ${esc(window.APP_VERSION||'?')} (${esc(window.APP_BUILD||'')})</p>`)},
 theme(el){S.theme=el.dataset.id;theme();save();A.more()},
 invite(){const l=HomeSync.inviteLink();const ok=()=>toast('Einladungslink kopiert');
 if(navigator.share)navigator.share({title:'Forest Wohnung',text:'Unsere Wohnungs-App',url:l}).catch(()=>{});
@@ -192,8 +214,17 @@ const ok=()=>toast('Kopiert – einfach Claude schicken');if(navigator.clipboard
 delt(el){del(()=>S.tasks=S.tasks.filter(i=>i.id!==el.dataset.id))},
 donem(el){const m=S.maint.find(x=>x.id===el.dataset.id);m.last=today();m.lastBy=who();save();render()},
 water(el){const p=S.plants.find(x=>x.id===el.dataset.id);p.last=today();p.lastBy=who();save();render()},
-task(el){const t=S.tasks.find(x=>x.id===el.dataset.id);t.done=isDone(t)?'':today();t.doneBy=t.done?who():'';save();render()},
-iam(el){try{localStorage.setItem(ME,el.dataset.id)}catch(e){}close();render();toast('Hallo '+who()+'!')},whoami(){pickWho()},
+task(el){const t=S.tasks.find(x=>x.id===el.dataset.id),H=S.history=S.history||[];
+if(isDone(t)){t.done='';t.doneBy='';if(t.asPrev!==undefined){t.as=t.asPrev;delete t.asPrev}const i=H.findIndex(h=>h.t===t.id&&h.date===today());if(i>=0)H.splice(i,1)}
+else{t.done=today();t.doneBy=who();const m=me();H.push({id:uid(),t:t.id,title:t.title,by:who(),byId:m?m.id:'',date:today()});if(H.length>300)H.splice(0,H.length-300);
+if(t.rot&&S.members&&S.members.length){t.asPrev=t.as;const L=S.members,i=Math.max(0,L.findIndex(x=>x.id===(m?m.id:t.as)));t.as=L[(i+1)%L.length].id}}
+save();render()},
+iam(el){try{localStorage.setItem(ME,el.dataset.id)}catch(e){}close();render();window.HomePush&&HomePush.refresh(me());toast('Hallo '+who()+'!')},whoami(){pickWho()},
+async pushtoggle(){const P=window.HomePush;try{if(P.enabled()){await P.disable();toast('Erinnerungen aus')}else{await P.enable(me());toast('Erinnerungen an')}}catch(e){toast(e.message||'Fehler')}A.more()},
+pushcode(){const c=HomeSync.code();const ok=()=>toast('Code kopiert');if(navigator.clipboard)navigator.clipboard.writeText(c).then(ok,()=>prompt('Code:',c));else prompt('Code:',c)},
+tas(el){const t=S.tasks.find(x=>x.id===el.dataset.id),L=S.members||[];
+const st=[{rot:true,as:(me()||L[0]||{}).id||''}].concat(L.map(m=>({rot:false,as:m.id})),[{rot:false,as:''}]);
+const i=st.findIndex(x=>x.rot===!!t.rot&&(x.rot||x.as===(t.as||'')));const n=st[(i+1)%st.length];t.rot=n.rot;t.as=n.as;save();render()},
 dash(){dashSheet()},
 haptoggle(){if(window.haptic){haptic.set(!haptic.enabled());if(haptic.enabled())haptic('success')}A.more()},
 wtog(el){const l=layout(),id=el.dataset.id;l.hidden=l.hidden.includes(id)?l.hidden.filter(x=>x!==id):l.hidden.concat(id);setLayout(l);dashSheet();render()},
