@@ -84,3 +84,11 @@ Darstellung und gewählte Einkaufsliste bleiben pro Gerät.
 Unter **Mehr → Wünsche** tragen alle im Haushalt neue Funktionen ein und stimmen
 ab (eine Stimme pro Gerät). Der Status (Neu → Geplant → Fertig) wechselt per Tipp auf
 das Schild. „Offene Wünsche kopieren“ erzeugt eine Liste zum Weitergeben an Claude.
+
+## Personen & Rollen
+
+Haushaltsmitglieder stehen in `S.members` (`{ id, name, role }`) und werden mit
+synchronisiert. Jedes Gerät merkt sich lokal, wer es benutzt (`forestHome.me`).
+Neue Einträge, Abhaken, Gießen, Wartung und Geräteaktionen speichern den Namen
+(`by`, `doneBy`, `lastBy`). Rollen sind in `ROLES` in `js/app.js` definiert (derzeit
+`user` = Mitglied); weitere Rollen mit eigenen Rechten lassen sich dort ergänzen.
