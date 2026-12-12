@@ -139,7 +139,7 @@ const render=()=>{
 const m=modules.find(x=>x.id===cur);
 $('#ht').textContent=m.title;document.title=m.title+' – Forest Wohnung';
 const a=$('#ha');a.hidden=!m.add;a.innerHTML=ic('plus');
-$('#app').innerHTML=m.render()+`<p class="foot">${window.HomeSync&&HomeSync.configured()?'Gemeinsame Daten – synchronisiert':'Beispieldaten – alles wird lokal auf diesem Gerät gespeichert'}</p>`;
+$('#app').innerHTML=m.render()+`<p class="foot">${window.HomeSync&&HomeSync.configured()?'Gemeinsame Daten – synchronisiert':'Beispieldaten – alles wird lokal auf diesem Gerät gespeichert'} · Version ${esc(window.APP_VERSION||'?')}</p>`;
 $('#nav').innerHTML=TABS.map(id=>{const x=modules.find(y=>y.id===id);return`<a href="#${id}"${cur===id?' aria-current="page"':''}>${ic(x.icon)}${x.title}</a>`}).join('')+`<button data-a="more"${MORE.includes(cur)?' aria-current="page"':''}>${ic('more')}Mehr</button>`;
 if(last!==cur){scrollTo(0,0);last=cur}};
 const go=()=>{cur=route();render()};
@@ -150,7 +150,7 @@ return`<div class="day">Gemeinsam nutzen</div><p class="mut">Status: ${esc(H.sta
 const A={
 add(){const m=modules.find(x=>x.id===cur);if(m.add==='quick')openSheet('Hinzufügen',QUICK.map(q=>`<button class="ml" data-a="qa" data-id="${q[0]}">${ic(q[2])}${q[1]}</button>`).join(''));else if(m.add)form(m.add)},
 qa(el){form(el.dataset.id)},close,undo(){toast.u&&toast.u();$('#tw').innerHTML=''},
-more(){openSheet('Mehr',MORE.map(id=>{const x=modules.find(y=>y.id===id);return`<a class="ml" href="#${id}">${ic(x.icon)}${x.title}</a>`}).join('')+`<div class="day">Personen</div><p class="mut">Du bist <b>${esc(who()||'noch niemand')}</b>. Im Haushalt: ${(S.members||[]).map(m=>esc(m.name)+' ('+(ROLES[m.role]||m.role)+')').join(', ')}</p><button class="btn w" data-a="whoami">Person wechseln</button>${shareHtml()}<div class="day">Darstellung</div><div class="row">${[['auto','Auto'],['light','Hell'],['dark','Dunkel']].map(t=>`<button class="chip grow" aria-pressed="${S.theme===t[0]}" data-a="theme" data-id="${t[0]}">${t[1]}</button>`).join('')}</div>`)},
+more(){openSheet('Mehr',MORE.map(id=>{const x=modules.find(y=>y.id===id);return`<a class="ml" href="#${id}">${ic(x.icon)}${x.title}</a>`}).join('')+`<div class="day">Personen</div><p class="mut">Du bist <b>${esc(who()||'noch niemand')}</b>. Im Haushalt: ${(S.members||[]).map(m=>esc(m.name)+' ('+(ROLES[m.role]||m.role)+')').join(', ')}</p><button class="btn w" data-a="whoami">Person wechseln</button>${shareHtml()}<div class="day">Darstellung</div><div class="row">${[['auto','Auto'],['light','Hell'],['dark','Dunkel']].map(t=>`<button class="chip grow" aria-pressed="${S.theme===t[0]}" data-a="theme" data-id="${t[0]}">${t[1]}</button>`).join('')}</div><p class="mut" style="text-align:center;margin-top:18px">Forest Wohnung · Version ${esc(window.APP_VERSION||'?')} (${esc(window.APP_BUILD||'')})</p>`)},
 theme(el){S.theme=el.dataset.id;theme();save();A.more()},
 invite(){const l=HomeSync.inviteLink();const ok=()=>toast('Einladungslink kopiert');
 if(navigator.share)navigator.share({title:'Forest Wohnung',text:'Unsere Wohnungs-App',url:l}).catch(()=>{});

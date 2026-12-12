@@ -1,6 +1,6 @@
 /* Offline-Cache für die App-Hülle. Bei Änderungen VERSION erhöhen. */
-const VERSION = 'forest-v6';
-const SHELL = ['./', 'index.html', 'css/styles.css', 'js/config.js', 'js/home-api.js', 'js/sync.js', 'js/app.js',
+const VERSION = 'forest-0.5.0';
+const SHELL = ['./', 'index.html', 'css/styles.css', 'js/version.js', 'js/config.js', 'js/home-api.js', 'js/sync.js', 'js/app.js',
   'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
