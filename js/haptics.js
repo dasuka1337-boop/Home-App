@@ -29,6 +29,8 @@ window.haptic = (function () {
   } catch (e) {}
   function haptic(kind) {
     if (!on) return;
+    // Vor dem ersten Tippen (z. B. App über „Teilen“ geöffnet) blockiert der Browser Vibration ohnehin
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
     const p = P[kind] || P.light;
     try {
       if (navigator.vibrate) {

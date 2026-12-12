@@ -11,6 +11,7 @@ document.addEventListener('click', e => {
   {
     const a = e.target.closest('#sb a');
     if (a) {
+      if (a.target === '_blank') return; // externe Seite (z. B. Claude Console) öffnet daneben, Blatt bleibt offen
       const h = a.getAttribute('href') || '';
       if (h[0] === '#') {
         e.preventDefault();
@@ -151,6 +152,23 @@ const softRender = () => {
 };
 window.addEventListener('hashchange', go);
 theme();
+/* Aus einer anderen App geteilt (Android: Teilen → Forest Wohnung, share_target im Manifest):
+   Link oder Text gleich als Rezept übernehmen – mit Claude, sonst mit dem eingebauten Erkenner. */
+{
+  const q = new URLSearchParams(location.search),
+    parts = [];
+  // Titel zuerst (wird ohne Claude zum Namen); was schon in einem anderen Teil steht, nicht doppelt
+  ['teilen_titel', 'teilen_text', 'teilen_link'].forEach(k => {
+    const v = (q.get(k) || '').trim();
+    if (!v || parts.some(x => x.includes(v))) return;
+    for (let i = parts.length - 1; i >= 0; i--) if (v.includes(parts[i])) parts.splice(i, 1);
+    parts.push(v);
+  });
+  if (parts.length) {
+    history.replaceState(null, '', location.pathname + '#essen');
+    setTimeout(() => recForm(null, { txt: parts.join('\n'), go: true }), 400);
+  }
+}
 go();
 if (window.HomePush) HomePush.getMember = () => me();
 Promise.resolve()

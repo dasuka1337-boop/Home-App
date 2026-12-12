@@ -9,7 +9,6 @@ const hap = k => {
 };
 const HK = {
   rsv: 'select',
-  rimp: 'success',
   tas: 'select',
   tick: 'medium',
   task: 'medium',
@@ -319,7 +318,16 @@ const field = f => {
 let shPushed = false,
   popSkip = false,
   popNext = null;
+// Aufräumen, sobald das Blatt verschwindet oder ein anderes kommt (z. B. laufendes Rezept-Erkennen abbrechen)
+const sheetBye = [];
+const sheetGone = () =>
+  sheetBye.splice(0).forEach(f => {
+    try {
+      f();
+    } catch (e) {}
+  });
 const openSheet = (title, html, nf) => {
+  sheetGone();
   $('#st').textContent = title;
   $('#sb').innerHTML = html;
   $('#sh').hidden = false;
@@ -335,6 +343,7 @@ const openSheet = (title, html, nf) => {
   if (i) setTimeout(() => i.focus(), 50);
 };
 const hideSheet = () => {
+  sheetGone();
   $('#sh').hidden = true;
   $('#sb').innerHTML = '';
 };
