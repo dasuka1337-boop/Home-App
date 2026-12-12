@@ -50,3 +50,31 @@ Antwort: { "ok": true, "patch": { "on": true }, "msg": "Wohnzimmer Decke: an" }
 
 Andere Systeme (z. B. Home Assistant, MQTT) lassen sich als weiterer Adapter in
 `js/home-api.js` (`ADAPTERS`) ergänzen.
+
+## Online stellen (GitHub Pages)
+
+Die App braucht keinen Build. In GitHub unter **Settings → Pages** als Quelle
+„Deploy from a branch“, Branch `main`, Ordner `/ (root)` wählen. Danach ist sie unter
+`https://dasuka1337-boop.github.io/Home-App/` erreichbar. Bei einem privaten Repo
+geht Pages nur mit GitHub Pro, sonst das Repo auf „Public“ stellen (es stehen keine
+Passwörter im Code).
+
+## Gemeinsame Daten (Synchronisierung)
+
+Damit mehrere Personen dieselben Listen sehen, nutzt die App eine
+**Firebase Realtime Database** (kostenloser Spark-Tarif reicht), angesprochen über
+REST ohne SDK (`js/sync.js`).
+
+1. Auf https://console.firebase.google.com ein Projekt anlegen.
+2. „Realtime Database“ → Datenbank erstellen (Standort `europe-west1`).
+3. Unter „Regeln“ eintragen und veröffentlichen:
+   ```json
+   { "rules": { "homes": { "$code": { ".read": true, ".write": true } } } }
+   ```
+4. Die Datenbank-Adresse in `js/config.js` bei `sync.firebaseUrl` eintragen.
+
+Beim ersten Start legt die App einen zufälligen Haushalts-Code an. Unter
+**Mehr → Gemeinsam nutzen → Einladungslink teilen** bekommt die zweite Person den
+Link mit `?haushalt=CODE`; danach teilen beide dieselben Daten. Wer den Code kennt,
+kann die Daten lesen und ändern, also den Link nur an Mitbewohner weitergeben.
+Darstellung und gewählte Einkaufsliste bleiben pro Gerät.
