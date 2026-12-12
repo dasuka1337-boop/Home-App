@@ -21,7 +21,9 @@ const A = {
     $('#tw').innerHTML = '';
   },
   back() {
-    location.hash = '#uebersicht';
+    // Kam man von der Startseite, einfach zurück – so bleibt der Verlauf für die Android-Zurück-Taste sauber.
+    if (from === 'uebersicht' && history.length > 1) history.back();
+    else location.hash = '#uebersicht';
   },
   more() {
     openSheet(

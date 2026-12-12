@@ -1025,3 +1025,14 @@ input[type='range'] {
 .pn {
   max-height: calc(100dvh - var(--kb, 0px) - 24px);
 }
+
+/* Tastatur offen: Leiste weg, Platz für Treffer */
+body.kbd nav {
+  display: none;
+}
+body.kbd main {
+  padding-bottom: 16px;
+}
+body.kbd #rlist {
+  min-height: 100vh;
+}

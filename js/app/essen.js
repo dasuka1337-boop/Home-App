@@ -263,7 +263,7 @@ const essRez = () => {
     )
     .join('')}</div>
 <input class="srch" id="rsearch" type="search" placeholder="Rezept suchen …" value="${esc(RQ)}" autocomplete="off">
-<p class="mut" style="margin:-4px 0 8px">${L.length} Rezepte</p><div id="rlist">${
+<p class="mut" id="rcount" style="margin:-4px 0 8px">${L.length} Rezepte</p><div id="rlist">${
     L.map(
       r =>
         `<button class="card rcard" data-a="ropen" data-id="${r.id}" data-n="${esc(r.name.toLowerCase())}"><span class="remo">${esc(r.emoji || '🍽')}</span><span class="grow"><b>${esc(r.name)}</b><span class="rmeta">${hBadge(r.health)}<span class="mut">⏱ ${r.mins} Min</span><span>${r.tags.map(tagE).join(' ')}</span>${seasE(r) ? `<span class="tg">${seasE(r)}</span>` : ''}${mem()
@@ -503,7 +503,13 @@ const recSheet = id => {
 document.addEventListener('input', e => {
   if (e.target.id === 'rsearch') {
     RQ = e.target.value.toLowerCase();
-    document.querySelectorAll('#rlist .rcard').forEach(c => (c.hidden = !!RQ && !c.dataset.n.includes(RQ)));
+    let n = 0;
+    document.querySelectorAll('#rlist .rcard').forEach(c => {
+      c.hidden = !!RQ && !c.dataset.n.includes(RQ);
+      if (!c.hidden) n++;
+    });
+    const k = $('#rcount');
+    if (k) k.textContent = n ? `${n} Rezepte` : 'Keine Treffer – anderes Stichwort versuchen';
   }
 });
 const addIngs = (list, label) => {

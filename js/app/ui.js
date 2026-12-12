@@ -366,17 +366,57 @@ const field = f => {
     ? `<label class="fld">${f[1]}<textarea name="${f[0]}" rows="4" maxlength="600">${esc(v)}</textarea></label>`
     : `<label class="fld">${f[1]}${f[2] === 'select' ? `<select name="${f[0]}">${(typeof f[5] === 'function' ? f[5]() : f[5]).map(o => `<option value="${o[0]}"${o[0] === f[3] ? ' selected' : ''}>${o[1]}</option>`).join('')}</select>` : `<input name="${f[0]}" type="${f[2]}" value="${esc(v)}"${f[4] ? ' required' : ''} ${f[5] || ''} autocomplete="off" maxlength="80">`}</label>`;
 };
+/* Blatt & Zurück-Taste: Beim Öffnen ein eigener Verlaufseintrag, damit Android-Zurück zuerst das Blatt
+   schliesst. Schliesst man es in der App, wird der Eintrag wieder entfernt (history.back, Ereignis ignoriert).
+   Wird gleich danach ein neues Blatt geöffnet, bleibt der Eintrag einfach bestehen. */
+let shPushed = false,
+  popSkip = false,
+  popNext = null;
 const openSheet = (title, html, nf) => {
   $('#st').textContent = title;
   $('#sb').innerHTML = html;
   $('#sh').hidden = false;
+  if (!shPushed) {
+    try {
+      history.pushState({ sh: 1 }, '');
+      shPushed = true;
+    } catch (e) {}
+  }
   const i = !nf && $('#sb input,#sb select,#sb a');
   if (i) setTimeout(() => i.focus(), 50);
 };
-const close = () => {
+const hideSheet = () => {
   $('#sh').hidden = true;
   $('#sb').innerHTML = '';
 };
+const close = next => {
+  hideSheet();
+  const n = typeof next === 'function' ? next : null;
+  setTimeout(() => {
+    if (shPushed && $('#sh').hidden) {
+      shPushed = false;
+      popSkip = true;
+      popNext = n;
+      history.back();
+    } else if (n) n();
+  }, 0);
+};
+window.addEventListener('popstate', () => {
+  if (popSkip) {
+    popSkip = false;
+    const n = popNext;
+    popNext = null;
+    if (n) n();
+    return;
+  }
+  if (shPushed) {
+    shPushed = false;
+    if (!$('#sh').hidden) {
+      hap('light');
+      hideSheet();
+    }
+  }
+});
 const form = k =>
   openSheet(
     F[k].t,
@@ -430,8 +470,10 @@ const render = () => {
     last = cur;
   }
 };
-const go = () => {
+let from = ''; // vorherige Seite, nur bei Navigation innerhalb der App (für den Zurück-Knopf)
+const go = ev => {
   const prev = cur;
+  from = ev ? prev : '';
   cur = route();
   render();
   if (prev !== cur) window.scrollTo(0, 0);
