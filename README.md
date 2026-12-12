@@ -104,3 +104,23 @@ Neue Einträge, Abhaken, Gießen, Wartung und Geräteaktionen speichern den Name
 Die Versionsnummer steht in `js/version.js` und wird unter **Mehr** sowie unten auf
 jeder Seite angezeigt. Bei jeder Änderung dort erhöhen und `VERSION` in `sw.js`
 gleich setzen, damit Handys die neue Version laden.
+
+## Übersicht / Dashboard
+
+Die Übersicht besteht aus Kacheln (`WIDGETS` in `js/app.js`): Termine, Aufgaben &
+Einkauf, Lichtszenen, Stromverbrauch, Luftqualität, Gießen, Wartung, Schnellschalter.
+Unter **Übersicht anpassen** lassen sie sich pro Gerät ein-/ausblenden und sortieren –
+so kann ein Wand-Tablet mit Home Assistant anders aussehen als das Handy.
+
+Sensoren und Szenen kommen über den Adapter (`js/home-api.js`): im Demo-Modus mit
+erfundenen Werten, im `http`-Modus über
+
+```
+GET  {baseUrl}/sensors      -> { power: { now, today, hours[24] }, air: [{ room, co2, hum, temp }] }
+GET  {baseUrl}/scenes       -> [{ id, name, icon }]     (icon: sun | moon | film | power | bulb)
+POST {baseUrl}/scenes/{id}  -> { ok, patches: [{ id, patch }], msg }
+```
+
+**Home Assistant (geplant):** Die App kann in HA als Dashboard-Seite (Webseiten-Karte /
+Seitenleisten-Eintrag) eingebunden werden – dieselbe Quelle wie auf dem Handy. Ein
+Home-Assistant-Adapter für Geräte, Sensoren und Szenen folgt.
