@@ -1,5 +1,5 @@
 /* Offline-Cache für die App-Hülle. Bei Änderungen VERSION erhöhen. */
-const VERSION = 'forest-1.5.3';
+const VERSION = 'forest-1.6.0';
 const SHELL = [
   './',
   'index.html',

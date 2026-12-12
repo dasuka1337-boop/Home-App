@@ -251,93 +251,35 @@ const F = {
       }),
   },
   recipe: {
-    t: 'Rezept hinzufügen',
-    f: [
-      ['name', 'Name', 'text', '', 1],
-      ['emoji', 'Symbol (Emoji)', 'text', '🍽'],
-      [
-        'meat',
-        'Fleisch / Fisch',
-        'select',
-        '',
-        0,
-        [
-          ['', 'keins (vegetarisch)'],
-          ['huhn', 'Hähnchen'],
-          ['speck', 'Speck'],
-          ['rind', 'Rind'],
-          ['schwein', 'Schwein'],
-          ['lamm', 'Lamm'],
-          ['fisch', 'Fisch'],
-          ['meer', 'Meeresfrüchte'],
-        ],
-      ],
-      ['mins', 'Zeit in Minuten', 'number', '30', 1, 'min="1" max="600" inputmode="numeric"'],
-      [
-        'health',
-        'Wie gesund?',
-        'select',
-        '65',
-        0,
-        [
-          ['90', 'sehr gesund'],
-          ['75', 'gesund'],
-          ['60', 'ausgewogen'],
-          ['40', 'Gönn-Essen'],
-        ],
-      ],
-      ['region', 'Region', 'select', 'ch', 0, REG],
-      [
-        'season',
-        'Saison',
-        'select',
-        '',
-        0,
-        [
-          ['', 'ganzjährig'],
-          ['fr', 'Frühling'],
-          ['so', 'Sommer'],
-          ['he', 'Herbst'],
-          ['wi', 'Winter'],
-        ],
-      ],
-      [
-        'extra',
-        'Weitere Merkmale',
-        'select',
-        '',
-        0,
-        [
-          ['', '—'],
-          ['scharf', 'scharf'],
-          ['laktose', 'mit Milchprodukten'],
-          ['gluten', 'mit Gluten'],
-        ],
-      ],
-      ['ing', 'Zutaten (eine pro Zeile, z. B. 200 g Reis)', 'textarea', ''],
-      ['steps', 'Zubereitung (ein Schritt pro Zeile, optional)', 'textarea', ''],
-    ],
+    t: 'Rezept hinzufügen', // Formular: recForm() in essen.js (Neu & Anpassen)
+    f: [['name', 'Name', 'text', '', 1]],
     ok: d => {
-      const tags = [d.meat || 'veggie'].concat(d.extra ? [d.extra] : []);
-      (S.recipes = S.recipes || []).push({
-        id: uid(),
+      const lines = x =>
+          (x || '')
+            .split('\n')
+            .map(y => y.trim())
+            .filter(Boolean),
+        tags = TAGS.map(t => t[0]).filter(t => d['tag_' + t]);
+      if (!tags.some(t => MEAT.includes(t))) tags.unshift('veggie');
+      const o = {
         name: d.name.trim(),
-        emoji: (d.emoji || '🍽').trim().slice(0, 4),
+        emoji: (d.emoji || '').trim().slice(0, 8) || '🍽',
         tags,
-        mins: Math.max(1, +d.mins || 30),
+        mins: Math.min(600, Math.max(1, Math.round(+d.mins) || 30)),
+        health: +d.health || 60,
         region: d.region || 'int',
-        season: d.season ? [d.season] : [],
-        health: +d.health || 65,
-        ing: d.ing
-          .split('\n')
-          .map(x => x.trim())
-          .filter(Boolean),
-        steps: (d.steps || '')
-          .split('\n')
-          .map(x => x.trim())
-          .filter(Boolean),
-        by: who(),
-      });
+        season: Object.keys(SEAS).filter(k => d['sea_' + k]),
+        ing: lines(d.ing),
+        steps: lines(d.steps),
+      };
+      const r = d.id && rec(d.id);
+      if (r) {
+        Object.assign(r, o, { ed: who() || 1 }); // ed = angepasst: Standard-Rezept wird nicht mehr ergänzt
+        toast('Rezept gespeichert');
+        return () => recSheet(r.id);
+      }
+      (S.recipes = S.recipes || []).push(Object.assign({ id: uid() }, o, { by: who() }));
+      toast('Rezept hinzugefügt');
     },
   },
   lren: {
@@ -376,6 +318,8 @@ const openSheet = (title, html, nf) => {
   $('#st').textContent = title;
   $('#sb').innerHTML = html;
   $('#sh').hidden = false;
+  const pn = $('#sh .pn');
+  if (pn) pn.scrollTop = 0; // neues Blatt (z. B. Rezept → Anpassen) beginnt oben
   if (!shPushed) {
     try {
       history.pushState({ sh: 1 }, '');
@@ -418,10 +362,12 @@ window.addEventListener('popstate', () => {
   }
 });
 const form = k =>
-  openSheet(
-    F[k].t,
-    `<form data-form="${k}" autocomplete="off">${F[k].f.map(field).join('')}<button class="btn p w" type="submit">Hinzufügen</button></form>`,
-  );
+  k === 'recipe'
+    ? recForm()
+    : openSheet(
+        F[k].t,
+        `<form data-form="${k}" autocomplete="off">${F[k].f.map(field).join('')}<button class="btn p w" type="submit">Hinzufügen</button></form>`,
+      );
 const toast = (m, undo) => {
   $('#tw').innerHTML =
     `<div class="toast" role="status"><span>${esc(m)}</span>${undo ? '<button data-a="undo">Rückgängig</button>' : ''}</div>`;

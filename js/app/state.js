@@ -92,7 +92,7 @@ const migR = (add = true) => {
   RSEED.forEach(b => {
     const x = S.recipes.find(r => r.id === b.id);
     if (x) {
-      if (!x.by && x.name === b.name) {
+      if (!x.by && !x.ed && x.name === b.name) {
         if (!x.steps || !x.steps.length) {
           x.steps = b.steps.slice();
           ch = true;

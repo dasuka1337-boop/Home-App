@@ -42,9 +42,9 @@ document.addEventListener('submit', e => {
   hap('success');
   const d = Object.fromEntries(new FormData(f));
   if (F[k].f.some(x => x[4] && !String(d[x[0]] || '').trim())) return;
-  F[k].ok(d);
+  const nx = F[k].ok(d); // darf eine Funktion zurückgeben, die nach dem Schliessen läuft
   save();
-  close();
+  close(typeof nx === 'function' ? nx : undefined);
   render();
 });
 document.addEventListener('input', e => {

@@ -1154,3 +1154,36 @@ button.ltile {
 .fopt.p .lgo {
   color: #ffffffc4;
 }
+
+/* Rezept-Formular: Mehrfachauswahl als Chips */
+.ck {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  color: var(--ink);
+  font-weight: 700;
+  position: relative;
+}
+.ck input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.ck:has(input:checked) {
+  background: var(--g2);
+  border-color: var(--g2);
+  color: #fff;
+  box-shadow: 0 6px 14px -8px #2d5a40;
+}
+.ck:has(input:focus-visible) {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+.fld .chips.wrap {
+  margin-top: 8px;
+}
+.fh {
+  font-weight: 500;
+  font-size: 13px;
+  opacity: 0.8;
+}
