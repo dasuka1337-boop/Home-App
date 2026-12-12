@@ -242,7 +242,7 @@ if(d.type==='light')return`<div class="it" style="flex-wrap:wrap"><span class="r
 if(d.type==='heat')return`<div class="it"><span class="row grow">${ic('therm')}<span><b>${n}</b><div class="mut">Aktuell ${nums(d.cur)} °C</div></span></span><span class="step"><button class="ib" data-a="temp" data-id="${d.id}" data-v="-0.5" aria-label="Kälter">${ic('minus')}</button><b>${nums(d.target.toFixed(1))}°</b><button class="ib" data-a="temp" data-id="${d.id}" data-v="0.5" aria-label="Wärmer">${ic('plus')}</button></span></div>`;
 if(d.type==='blind')return`<div class="it" style="flex-wrap:wrap"><span class="row grow">${ic('blind')}<b>${n}</b></span><span class="mut"><span class="rv">${d.pos}</span> % offen</span><input type="range" min="0" max="100" step="5" value="${d.pos}" data-r="pos" data-id="${d.id}" aria-label="${n} Position" style="flex-basis:100%"></div>`;
 return`<div class="it"><span class="row grow">${ic('lock')}<span><b>${n}</b><div class="mut">${d.locked?'Verriegelt':'Entriegelt'}</div></span></span><button class="btn ${d.locked?'':'a'}" data-a="dev" data-id="${d.id}">${d.locked?'Entriegeln':'Verriegeln'}</button></div>`};
-return(((window.HOME_CONFIG||{}).mode||'mock')==='mock'?`<div class="ban">${ic('info')}<span>Demo – noch nicht mit der echten Steuerung verbunden</span></div>`:'')+rooms.map(r=>`<div class="day">${esc(r)}</div><section class="card">${S.devices.filter(d=>d.room===r).map(one).join('')}</section>`).join('')+`<div class="day">Aktivität</div><section class="card"><ul class="log">${S.log.map(l=>`<li><time>${esc(l.t)}</time><span>${esc(l.m)}${l.by?` <em class="mut">· ${esc(l.by)}</em>`:''}</span></li>`).join('')||'<li>Noch nichts</li>'}</ul></section>`}}];
+return(((window.HOME_CONFIG||{}).mode||'mock')==='mock'?`<div class="ban">${ic('info')}<span>Demo – noch nicht mit der echten Steuerung verbunden</span></div>`:'')+(SCN.length?`<div class="day">Lichtszenen</div><section class="card"><div class="scn">${SCN.map(x=>`<button class="scb" data-a="scene" data-id="${esc(x.id)}">${ic(P[x.icon]?x.icon:'bulb')}<span>${esc(x.name)}</span></button>`).join('')}</div></section>`:'')+rooms.map(r=>`<div class="day">${esc(r)}</div><section class="card">${S.devices.filter(d=>d.room===r).map(one).join('')}</section>`).join('')+`<div class="day">Aktivität</div><section class="card"><ul class="log">${S.log.map(l=>`<li><time>${esc(l.t)}</time><span>${esc(l.m)}${l.by?` <em class="mut">· ${esc(l.by)}</em>`:''}</span></li>`).join('')||'<li>Noch nichts</li>'}</ul></section>`}}];
 /* ---- Startseite: Kachel-Menü ---- */
 const TILE={einkauf:()=>{const n=S.items.filter(i=>!i.done).length;return[n,n==1?'Artikel offen':'Artikel offen']},
 termine:()=>{const n=evs(7).length;return[n,'diese Woche']},
@@ -412,7 +412,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sh').hidden)cl
 window.addEventListener('hashchange',go);
 theme();go();
 if(window.HomePush)HomePush.getMember=()=>me();
-Promise.resolve().then(()=>homeApi.scenes&&homeApi.scenes()).then(r=>{SCN=r||[];if(cur==='uebersicht')render()}).catch(()=>{});
+Promise.resolve().then(()=>homeApi.scenes&&homeApi.scenes()).then(r=>{SCN=r||[];if(cur==='uebersicht'||cur==='steuerung')render()}).catch(()=>{});
 loadSens();setInterval(loadSens,30000);
 if(!me())setTimeout(()=>{if(!me()&&$('#sh').hidden)pickWho()},1200);
 /* Blatt per Wischen nach unten schliessen */
