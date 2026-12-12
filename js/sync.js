@@ -190,6 +190,14 @@ window.HomeSync = (function () {
     },
     /* Diagnose & manuelles Nachladen (Einstellungen → Gemeinsam nutzen) */
     info() { return { code: code ? code.slice(-4).toUpperCase() : '–', pending: nPending(), last: lastMsg ? Math.round((Date.now() - lastMsg) / 1000) : -1, live: !!es && es.readyState === 1 }; },
+    fullCode: () => code || '',
+    /* Einem anderen Haushalt beitreten: Code oder ganzer Einladungslink. Danach lädt die App neu und übernimmt dessen Daten. */
+    join(input) {
+      const m = String(input || '').trim().match(/(?:haushalt=)?([a-z0-9]{8,40})\s*$/i);
+      if (!m) return false;
+      try { localStorage.setItem(CODE_KEY, m[1]); localStorage.removeItem('forestHome.push'); } catch (e) { return false; }
+      location.reload(); return true;
+    },
     resync() { if (configured() && code) { flush(); listen(); } },
     inviteLink() { return code ? location.origin + location.pathname + '?haushalt=' + code : ''; }
   };
