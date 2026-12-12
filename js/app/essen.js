@@ -1,0 +1,767 @@
+/* Forest Wohnung – Essen: Wochenplan, Rezepte, Vorlieben, Auto-Planer.
+   Teil der App (js/app/*.js). Alle Dateien teilen sich einen gemeinsamen Gültigkeitsbereich und
+   werden in index.html in fester Reihenfolge geladen. */
+/* ==== Essen: Wochenplan, Rezepte, Vorlieben ==== */
+const TAGS = [
+  ['huhn', 'Hähnchen', '🐔'],
+  ['speck', 'Speck', '🥓'],
+  ['rind', 'Rind', '🐄'],
+  ['schwein', 'Schwein', '🐖'],
+  ['lamm', 'Lamm', '🐑'],
+  ['fisch', 'Fisch', '🐟'],
+  ['meer', 'Meeresfrüchte', '🦐'],
+  ['veggie', 'Vegetarisch', '🥦'],
+  ['scharf', 'Scharf', '🌶️'],
+  ['laktose', 'Milchprodukte', '🧀'],
+  ['gluten', 'Gluten', '🌾'],
+  ['nuss', 'Nüsse', '🥜'],
+];
+const tagE = t => (TAGS.find(x => x[0] === t) || [])[2] || '';
+const RSEED = (window.RECIPES || []).map(r => ({
+  id: r[0],
+  name: r[1],
+  emoji: r[2],
+  tags: r[3],
+  mins: r[4],
+  health: r[5],
+  ing: r[6],
+  steps: r[7] || [],
+  region: r[8] || 'int',
+  season: r[9] || [],
+}));
+const SEAS = { fr: '🌱 Frühling', so: '☀️ Sommer', he: '🍂 Herbst', wi: '❄️ Winter' };
+const curSeason = () => {
+  const m = new Date().getMonth();
+  return m < 2 || m === 11 ? 'wi' : m < 5 ? 'fr' : m < 8 ? 'so' : 'he';
+};
+const inSeason = r => !(r.season || []).length || r.season.includes(curSeason());
+const seasE = r => (r.season || []).map(k => SEAS[k].split(' ')[0]).join('');
+const REG = [
+  ['ch', '🇨🇭 Schweiz'],
+  ['de', '🇩🇪 Deutschland & Österreich'],
+  ['it', '🇮🇹 Italien'],
+  ['med', '🫒 Mittelmeer & Orient'],
+  ['asia', '🥢 Asien'],
+  ['ind', '🇮🇳 Indien'],
+  ['lat', '🌮 Lateinamerika'],
+  ['int', '🥗 International'],
+];
+const regL = k => (REG.find(x => x[0] === k) || [])[1] || '';
+const rateOf = (r, id) => (r.rate || {})[id] | 0;
+let RREG = '';
+let ETAB = 'plan',
+  EWEEK = 0,
+  RFOR = 'all',
+  RQ = '',
+  RFIL = '';
+const mem = () => S.members || [];
+const INGS = [
+  ['paprika', 'Paprika', 'paprika(?!pulver)'],
+  ['zucchini', 'Zucchini'],
+  ['aubergine', 'Aubergine'],
+  ['pilze', 'Pilze', 'champignon|pilz'],
+  ['zwiebel', 'Zwiebeln', 'zwiebel'],
+  ['knoblauch', 'Knoblauch'],
+  ['brokkoli', 'Brokkoli'],
+  ['blumenkohl', 'Blumenkohl'],
+  ['spinat', 'Spinat'],
+  ['tomate', 'Tomaten', 'tomate'],
+  ['karotte', 'Karotten', 'karotte|möhre'],
+  ['erbsen', 'Erbsen', '(^|\\s)erbse'],
+  ['mais', 'Mais', '(^|\\s)mais'],
+  ['bohnen', 'Bohnen', 'bohne'],
+  ['linsen', 'Linsen', 'linse'],
+  ['kichererbsen', 'Kichererbsen', 'kichererbse'],
+  ['avocado', 'Avocado'],
+  ['gurke', 'Gurke'],
+  ['sellerie', 'Sellerie'],
+  ['lauch', 'Lauch', 'lauch|porree'],
+  ['kohl', 'Kohl', 'kohl(?!rabi)'],
+  ['spargel', 'Spargel'],
+  ['suesskart', 'Süßkartoffel', 'süßkartoffel'],
+  ['oliven', 'Oliven', 'olive(?!nöl)'],
+  ['koriander', 'Koriander'],
+  ['kokos', 'Kokos'],
+  ['ei', 'Eier', '(^|\\s)(ei|eier)(\\s|$)'],
+  ['ingwer', 'Ingwer'],
+  ['chili', 'Chili', 'chili'],
+];
+const ingRx = w => {
+  const d = INGS.find(x => x[0] === w);
+  try {
+    return new RegExp(d ? d[2] || d[0] : w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+  } catch (e) {
+    return /^$/;
+  }
+};
+const ingHit = (r, w) => {
+  const x = ingRx(w);
+  return (r.ing || []).some(s => x.test(splitIng(s).n));
+};
+const okFor = (r, ids) =>
+  ids.every(id => {
+    const m = mem().find(x => x.id === id);
+    return (
+      !m ||
+      (rateOf(r, id) >= 0 &&
+        !(r.tags || []).some(t => (m.no || []).includes(t)) &&
+        !(m.noi || []).some(w => ingHit(r, w)))
+    );
+  });
+const rec = id => (S.recipes || []).find(r => r.id === id);
+const away = (d, m) => (S.away || []).some(a => a.date === d && a.m === m);
+const mealOf = (d, w) => (S.meals || []).find(x => x.date === d && x.who === w);
+const present = d =>
+  mem()
+    .filter(m => !away(d, m.id))
+    .map(m => m.id);
+const av = id => {
+  const i = mem().findIndex(m => m.id === id),
+    m = mem()[i];
+  return m ? `<span class="av av${i % 4}" title="${esc(m.name)}">${esc(m.name[0])}</span>` : '';
+};
+const hBadge = h => (h == null ? '' : `<span class="hb2 ${h >= 80 ? 'g' : h >= 60 ? 'm' : 'l'}">♥ ${h}</span>`);
+const mealTxt = x => {
+  const r = x && rec(x.r);
+  return r ? `${r.emoji} <b>${esc(r.name)}</b>` : x && x.t ? `<b>${esc(x.t)}</b>` : '';
+};
+const weekDays = () => {
+  const s = addD(wk(today()), EWEEK * 7);
+  return [0, 1, 2, 3, 4, 5, 6].map(i => addD(s, i));
+};
+const wdS = d => D(d).toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '').toUpperCase();
+const mealsIn = days => (S.meals || []).filter(x => days.includes(x.date));
+const essPlan = () => {
+  const days = weekDays(),
+    t = today();
+  const kw = (() => {
+    const d = D(days[3]),
+      y = new Date(d.getFullYear(), 0, 4);
+    return 1 + Math.round(((d - y) / 864e5 - 3 + ((y.getDay() + 6) % 7)) / 7);
+  })();
+  const rows = days
+    .map(d => {
+      const sh = mealOf(d, 'all'),
+        pres = present(d);
+      let inner;
+      if (sh)
+        inner = `<button class="meal" data-a="mpick" data-d="${d}" data-w="all">${pres.map(av).join('')}<div class="mt">${mealTxt(sh) || '<span class="mut">zusammen – noch offen</span>'}</div>${sh.r ? hBadge(rec(sh.r)?.health) : ''}</button>`;
+      else
+        inner = `<div class="split">${mem()
+          .map(m => {
+            if (away(d, m.id))
+              return `<button class="meal away" data-a="mpick" data-d="${d}" data-w="${m.id}">${av(m.id)}<div class="mt mut">weg</div></button>`;
+            const x = mealOf(d, m.id);
+            return `<button class="meal${x ? '' : ' empty'}" data-a="mpick" data-d="${d}" data-w="${m.id}">${av(m.id)}<div class="mt">${mealTxt(x) || '<span class="mut">＋ planen</span>'}</div></button>`;
+          })
+          .join('')}</div>`;
+      return `<div class="mday${d === t ? ' today' : ''}"><div class="dn">${wdS(d)}<small>${D(d).getDate()}.</small></div>${inner}</div>`;
+    })
+    .join('');
+  const ms = mealsIn(days),
+    rs = ms.map(x => rec(x.r)).filter(Boolean),
+    avg = rs.length ? Math.round(rs.reduce((a, r) => a + r.health, 0) / rs.length) : 0,
+    veg = rs.filter(r => r.tags.includes('veggie')).length;
+  const need = shopNeed(days);
+  return `<div class="wnav"><button class="ib" data-a="ewk" data-v="-1" aria-label="Vorige Woche">‹</button><b>${EWEEK === 0 ? 'Diese Woche' : EWEEK === 1 ? 'Nächste Woche' : 'KW ' + kw}</b><span class="mut">KW ${kw}</span><button class="ib" data-a="ewk" data-v="1" aria-label="Nächste Woche">›</button></div><button class="btn p w auto" data-a="auto">✨ Woche automatisch planen</button>
+<section class="card">${rows}</section>
+<section class="card"><div class="hd"><h3>Gesund-Bilanz</h3><span class="mut">${rs.length} Rezepte geplant</span></div>
+<div class="hrow"><div class="hring" style="--p:${avg}"><b>${rs.length ? avg : '–'}</b></div><div class="grow mut">${
+    !rs.length
+      ? 'Plane Rezepte, dann siehst du hier, wie ausgewogen eure Woche ist.'
+      : avg >= 80
+        ? 'Top! Sehr ausgewogene Woche.'
+        : avg >= 65
+          ? 'Gut – noch 1–2 Gemüsegerichte und es wird top.'
+          : 'Eher deftig – wie wäre es mit ' +
+            esc(
+              (S.recipes || [])
+                .filter(r => r.health >= 85)
+                .slice(0, 2)
+                .map(r => r.name)
+                .join(' oder '),
+            ) +
+            '?'
+  }<br>🥦 ${veg}× vegetarisch</div></div></section>
+${need.length ? `<button class="btn p w" data-a="eshop">${ic('cart')}${need.length} Zutaten auf die Einkaufsliste</button>` : rs.length ? `<p class="mut" style="text-align:center">✓ Alle Zutaten der Woche stehen auf der Einkaufsliste</p>` : ''}`;
+};
+const splitIng = s => {
+  const m = String(s).match(/^([\d.,/½¼]+\s*(?:g|kg|ml|l|L|EL|TL|Dose[n]?|Stk|Pck|Bund)?)\s+(.+)$/);
+  return m ? { q: m[1], n: m[2] } : { q: '', n: String(s) };
+};
+const shopNeed = days => {
+  const open = S.items.filter(i => !i.done).map(i => i.text.toLowerCase()),
+    seen = new Set(),
+    out = [];
+  mealsIn(days).forEach(x => {
+    const r = rec(x.r);
+    if (r && x.date >= today())
+      (r.ing || []).forEach(s => {
+        const g = splitIng(s),
+          k = g.n.toLowerCase();
+        if (!seen.has(k) && !open.includes(k)) {
+          seen.add(k);
+          out.push({ ...g, r: r.name });
+        }
+      });
+  });
+  return out;
+};
+const essRez = () => {
+  const L = (S.recipes || [])
+    .filter(
+      r =>
+        (RFOR === 'all'
+          ? okFor(
+              r,
+              mem().map(m => m.id),
+            )
+          : RFOR === 'any'
+            ? true
+            : okFor(r, [RFOR])) &&
+        (!RREG || r.region === RREG) &&
+        (!RFIL ||
+          (RFIL === 'fit'
+            ? r.health >= 80
+            : RFIL === 'fast'
+              ? r.mins <= 25
+              : RFIL === 'fav'
+                ? mem().some(m => rateOf(r, m.id) > 0)
+                : RFIL === 'saison'
+                  ? (r.season || []).includes(curSeason())
+                  : r.tags.includes(RFIL))),
+    )
+    .sort((a, b) => b.health - a.health);
+  return `<div class="chips">${[['all', 'Für beide']]
+    .concat(
+      mem().map(m => [m.id, 'Für ' + m.name]),
+      [['any', 'Alle Rezepte']],
+    )
+    .map(
+      c => `<button class="chip" aria-pressed="${RFOR === c[0]}" data-a="rfor" data-id="${c[0]}">${esc(c[1])}</button>`,
+    )
+    .join('')}</div>
+<div class="chips">${[
+    ['', 'Alle'],
+    ['saison', SEAS[curSeason()] + ' jetzt'],
+    ['fav', '❤️ Favoriten'],
+    ['fit', '♥ Gesund'],
+    ['fast', '⏱ Schnell'],
+    ['veggie', '🥦 Veggie'],
+    ['huhn', '🐔 Hähnchen'],
+    ['fisch', '🐟 Fisch'],
+  ]
+    .map(
+      c => `<button class="chip sm" aria-pressed="${RFIL === c[0]}" data-a="rfil" data-id="${c[0]}">${c[1]}</button>`,
+    )
+    .join('')}</div>
+<div class="chips">${[['', '🌍 Alle Regionen']]
+    .concat(REG)
+    .map(
+      c =>
+        `<button class="chip sm" aria-pressed="${RREG === c[0]}" data-a="rreg" data-id="${c[0]}">${c[1]} <span class="mut">${c[0] ? (S.recipes || []).filter(r => r.region === c[0]).length : (S.recipes || []).length}</span></button>`,
+    )
+    .join('')}</div>
+<input class="srch" id="rsearch" type="search" placeholder="Rezept suchen …" value="${esc(RQ)}" autocomplete="off">
+<p class="mut" style="margin:-4px 0 8px">${L.length} Rezepte</p><div id="rlist">${
+    L.map(
+      r =>
+        `<button class="card rcard" data-a="ropen" data-id="${r.id}" data-n="${esc(r.name.toLowerCase())}"><span class="remo">${esc(r.emoji || '🍽')}</span><span class="grow"><b>${esc(r.name)}</b><span class="rmeta">${hBadge(r.health)}<span class="mut">⏱ ${r.mins} Min</span><span>${r.tags.map(tagE).join(' ')}</span>${seasE(r) ? `<span class="tg">${seasE(r)}</span>` : ''}${mem()
+          .map(m => {
+            const v = rateOf(r, m.id);
+            return v ? `<span class="rt ${v > 0 ? 'up' : 'dn'}">${v > 0 ? '❤️' : '👎'}${esc(m.name[0])}</span>` : '';
+          })
+          .join('')}</span><span class="mut rfit">${esc(regL(r.region))} · passt: ${
+          mem()
+            .filter(m => okFor(r, [m.id]))
+            .map(m => esc(m.name))
+            .join(', ') || 'niemandem'
+        }</span></span></button>`,
+    ).join('') || `<section class="card">${empty('Keine passenden Rezepte')}</section>`
+  }</div>`;
+};
+const essPref = () =>
+  mem()
+    .map(m => {
+      const own = (m.noi || []).filter(w => !INGS.some(x => x[0] === w));
+      return `<section class="card"><div class="hd"><h3>${av(m.id)} ${esc(m.name)} möchte nicht …</h3></div><div class="day" style="margin-top:4px">Fleisch, Fisch & Sonstiges</div><div class="chips wrap">${TAGS.map(t => `<button class="chip sm ${(m.no || []).includes(t[0]) ? 'no' : ''}" data-a="pref" data-m="${m.id}" data-id="${t[0]}">${t[2]} ${t[1]}</button>`).join('')}</div>
+<div class="day">Gemüse & Zutaten</div><div class="chips wrap">${INGS.map(t => `<button class="chip sm ${(m.noi || []).includes(t[0]) ? 'no' : ''}" data-a="prefi" data-m="${m.id}" data-id="${t[0]}">${t[1]}</button>`).join('')}${own.map(w => `<button class="chip sm no" data-a="prefi" data-m="${m.id}" data-id="${esc(w)}">${esc(w)} ✕</button>`).join('')}</div>
+<div class="row" style="gap:8px;margin-top:10px"><input class="srch" style="margin:0" id="noi-${m.id}" type="text" maxlength="30" placeholder="Andere Zutat, z. B. Rosinen" autocomplete="off"><button class="btn" data-a="prefadd" data-m="${m.id}">Hinzufügen</button></div>
+<p class="mut">Durchgestrichen = Rezepte damit werden für ${esc(m.name)} ausgeblendet.</p></section>`;
+    })
+    .join('') +
+  `<p class="mut" style="text-align:center">Rezepte für „beide“ berücksichtigen die Vorlieben von allen.</p>`;
+const essen = () =>
+  `<div class="seg2">${[
+    ['plan', 'Plan'],
+    ['rez', 'Rezepte'],
+    ['pref', 'Vorlieben'],
+  ]
+    .map(t => `<button aria-pressed="${ETAB === t[0]}" data-a="etab" data-id="${t[0]}">${t[1]}</button>`)
+    .join('')}</div>` + (ETAB === 'rez' ? essRez() : ETAB === 'pref' ? essPref() : essPlan());
+const mealSheet = (d, w) => {
+  const isAll = w === 'all',
+    m = mem().find(x => x.id === w),
+    x = mealOf(d, w),
+    ids = isAll ? present(d) : [w];
+  const L = (S.recipes || []).filter(r => okFor(r, ids)).sort((a, b) => b.health - a.health);
+  openSheet(
+    `${dayLbl(d)} · ${isAll ? 'Zusammen' : esc(m ? m.name : '')}`,
+    `<div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px"><button class="chip" aria-pressed="${isAll}" data-a="mtog" data-d="${d}">${isAll ? '✓ Zusammen essen' : 'Zusammen essen'}</button>${mem()
+      .map(
+        p =>
+          `<button class="chip ${away(d, p.id) ? 'no' : ''}" data-a="maway" data-d="${d}" data-m="${p.id}" data-w="${w}">${esc(p.name)} ${away(d, p.id) ? 'ist weg' : 'da'}</button>`,
+      )
+      .join('')}</div>
+<label class="fld">Eigenes Gericht / Notiz<input id="mfree" type="text" maxlength="80" value="${esc(x && !x.r ? x.t : '')}" placeholder="z. B. Reste, Pizza, Kantine" autocomplete="off"></label>
+<div class="row" style="gap:8px"><button class="btn p grow" data-a="mfree" data-d="${d}" data-w="${w}">Speichern</button>${x ? `<button class="btn grow" data-a="mclr" data-d="${d}" data-w="${w}">Leeren</button>` : ''}</div>
+<div class="day">Passende Rezepte (${L.length})</div>${L.map(r => `<button class="ml rpick${x && x.r === r.id ? ' sel' : ''}" data-a="mset" data-d="${d}" data-w="${w}" data-r="${r.id}"><span class="remo sm">${esc(r.emoji)}</span><span class="grow">${esc(r.name)}<span class="rmeta">${hBadge(r.health)}<span class="mut">⏱ ${r.mins}</span></span></span></button>`).join('')}`,
+    1,
+  );
+};
+/* ---- Auto-Planer ---- */
+const rng = a => () => {
+  a |= 0;
+  a = (a + 0x6d2b79f5) | 0;
+  let t = Math.imul(a ^ (a >>> 15), 1 | a);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+const MAIN = ['huhn', 'speck', 'rind', 'schwein', 'lamm', 'fisch', 'meer', 'veggie'];
+const mainOf = r => (r.tags || []).find(t => MAIN.includes(t)) || '';
+const ATOG = {};
+const planDays = () => weekDays().filter(d => d >= today());
+const together = d => {
+  const sh = mealOf(d, 'all');
+  if (sh) return true;
+  if (mem().some(m => mealOf(d, m.id))) return false;
+  return ATOG[d] !== false && present(d).length >= 2;
+};
+const slotsOf = d => {
+  const sh = mealOf(d, 'all'),
+    pres = present(d);
+  if (sh) return sh.r || sh.t ? [] : ['all'];
+  if (together(d)) return ['all'];
+  return pres.filter(id => !mealOf(d, id));
+};
+const scoreR = (r, ids, ctx, R) => {
+  let sc = r.health + R() * 35;
+  ids.forEach(id => {
+    if (rateOf(r, id) > 0) sc += 25;
+  });
+  if (mainOf(r) === ctx.prev) sc -= 25;
+  if (ctx.wd && r.mins > 40) sc -= 15;
+  if (mainOf(r) === 'veggie' && ctx.veg < 2) sc += 8;
+  if ((r.season || []).length) sc += inSeason(r) ? 12 : -15;
+  return sc;
+};
+const cands = (d, w, n, seed, skip) => {
+  const R = rng(seed),
+    ids = w === 'all' ? present(d) : [w],
+    used = new Set(
+      mealsIn(weekDays())
+        .map(x => x.r)
+        .filter(Boolean),
+    ),
+    pd = addD(d, -1),
+    pm = (mealOf(pd, 'all') || mealOf(pd, w) || {}).r;
+  const ctx = {
+    prev: pm && rec(pm) ? mainOf(rec(pm)) : '',
+    wd: (D(d).getDay() + 6) % 7 < 5,
+    veg: mealsIn(weekDays()).filter(x => rec(x.r) && mainOf(rec(x.r)) === 'veggie').length,
+  };
+  return (S.recipes || [])
+    .filter(
+      r =>
+        !/oats|müesli|toast|porridge|granola/i.test(r.name) &&
+        !used.has(r.id) &&
+        !(skip && skip.has(r.id)) &&
+        okFor(r, ids),
+    )
+    .map(r => [scoreR(r, ids, ctx, R), r])
+    .sort((a, b) => b[0] - a[0])
+    .map(x => x[1])
+    .reduce((o, r, i, L) => {
+      if (o.length < n && !o.some(y => mainOf(y) === mainOf(r))) o.push(r);
+      if (i === L.length - 1)
+        L.forEach(z => {
+          if (o.length < n && !o.includes(z)) o.push(z);
+        });
+      return o;
+    }, []);
+};
+const autoPlan = seed => {
+  const out = [];
+  planDays().forEach((d, i) =>
+    slotsOf(d).forEach((w, j) => {
+      const c = cands(d, w, 1, seed + i * 31 + j);
+      if (c[0]) {
+        setMeal(d, w, { r: c[0].id });
+        out.push(1);
+      }
+    }),
+  );
+  save();
+  return out;
+};
+const presHtml = () =>
+  planDays()
+    .map(d => {
+      const sh = mealOf(d, 'all'),
+        fixed = !!sh || mem().some(m => mealOf(d, m.id)),
+        tg = together(d);
+      return `<div class="prow"><span class="dn sm">${wdS(d)}<small>${D(d).getDate()}.</small></span><div class="grow pchips">${mem()
+        .map(
+          m =>
+            `<button class="chip sm${away(d, m.id) ? ' no' : ' here'}" data-a="apres" data-d="${d}" data-m="${m.id}">${av(m.id)} ${away(d, m.id) ? 'weg' : 'da'}</button>`,
+        )
+        .join(
+          '',
+        )}${present(d).length >= 2 ? `<button class="chip sm" aria-pressed="${tg}" data-a="atog" data-d="${d}"${fixed ? ' disabled' : ''}>${tg ? '🍽 zusammen' : 'getrennt'}</button>` : ''}</div></div>`;
+    })
+    .join('');
+const autoSheet = () => {
+  const ds = planDays();
+  openSheet(
+    'Woche planen',
+    ds.length
+      ? `<div class="day" style="margin-top:0">1 · Wer ist wann da?</div><p class="mut">Tippe auf eine Person, um sie für den Tag ab- oder anzumelden.</p>${presHtml()}
+<div class="day">2 · Planen</div><p class="mut">Nur freie Mahlzeiten werden geplant, schon Geplantes bleibt stehen.</p>
+<button class="btn p w" data-a="a3">🗓 Tag für Tag – je 3 Vorschläge</button><button class="btn w" data-a="afull" style="margin-top:8px">⚡ Alles automatisch planen</button>`
+      : empty('Diese Woche ist vorbei – wechsle zur nächsten Woche.'),
+    1,
+  );
+};
+let AQ = [],
+  AI = 0,
+  ASEED = 0,
+  ASKIP = new Set();
+const stepSheet = () => {
+  while (AI < AQ.length && !slotsOf(AQ[AI].d).includes(AQ[AI].w)) AI++;
+  if (AI >= AQ.length) {
+    close();
+    ETAB = 'plan';
+    render();
+    toast('Woche geplant');
+    return;
+  }
+  const x = AQ[AI],
+    C = cands(x.d, x.w, 3, ASEED, ASKIP),
+    who2 = x.w === 'all' ? present(x.d).map(av).join('') + ' Zusammen' : av(x.w) + ' ' + esc(mName(x.w));
+  openSheet(
+    `${dayLbl(x.d)}`,
+    `<div class="row" style="gap:8px;margin-bottom:6px"><span class="grow">${who2}</span><span class="mut">${AI + 1} von ${AQ.length}</span></div><div class="sbar" style="margin-bottom:14px"><i style="width:${(AI / AQ.length) * 100}%"></i></div>
+${C.map(r => `<button class="card rcard" data-a="apk" data-r="${r.id}"><span class="remo">${esc(r.emoji)}</span><span class="grow"><b>${esc(r.name)}</b><span class="rmeta">${hBadge(r.health)}<span class="mut">⏱ ${r.mins} Min</span><span>${r.tags.map(tagE).join(' ')}</span></span><span class="mut rfit">${esc(regL(r.region))}</span></span></button>`).join('') || empty('Keine passenden Rezepte')}
+<div class="row" style="gap:8px"><button class="btn grow" data-a="arer">🔀 Andere</button><button class="btn grow" data-a="askp">Überspringen</button></div><button class="btn w ghost" style="margin-top:8px" data-a="aend">Fertig</button>`,
+    1,
+  );
+};
+
+const setMeal = (d, w, o) => {
+  S.meals = S.meals || [];
+  let x = mealOf(d, w);
+  if (!o) {
+    if (x) S.meals = S.meals.filter(y => y !== x);
+    return;
+  }
+  if (!x) {
+    x = { id: uid(), date: d, who: w, by: who() };
+    S.meals.push(x);
+  }
+  Object.assign(x, { r: '', t: '' }, o);
+};
+const recSheet = id => {
+  const r = rec(id);
+  if (!r) return;
+  openSheet(
+    `${r.emoji} ${r.name}`,
+    `<div class="rmeta" style="margin-bottom:10px">${hBadge(r.health)}<span class="mut">⏱ ${r.mins} Min</span>${r.tags.map(t => `<span class="tg">${tagE(t)} ${(TAGS.find(x => x[0] === t) || [])[1] || t}</span>`).join('')}</div>
+<div class="rate">${me() ? `<button class="chip grow${rateOf(r, me().id) > 0 ? ' on' : ''}" data-a="rate" data-id="${r.id}" data-v="1">❤️ Lieblingsgericht</button><button class="chip grow${rateOf(r, me().id) < 0 ? ' bad' : ''}" data-a="rate" data-id="${r.id}" data-v="-1">👎 Mag ich nicht</button>` : ''}</div>${mem()
+      .filter(m => rateOf(r, m.id) && (!me() || m.id !== me().id))
+      .map(m => `<p class="mut">${esc(m.name)}: ${rateOf(r, m.id) > 0 ? '❤️ Lieblingsgericht' : '👎 mag es nicht'}</p>`)
+      .join(
+        '',
+      )}<p class="mut">${esc(regL(r.region))} · ${(r.season || []).length ? 'Saison: ' + r.season.map(k => SEAS[k]).join(', ') : 'ganzjährig'}</p><p class="mut">Passt für: ${
+      mem()
+        .filter(m => okFor(r, [m.id]))
+        .map(m => esc(m.name))
+        .join(', ') || 'niemanden'
+    }</p>
+<div class="day">Zutaten</div><ul class="ing">${(r.ing || [])
+      .map(s => {
+        const g = splitIng(s);
+        return `<li><span>${esc(g.n)}</span><span class="mut">${esc(g.q)}</span></li>`;
+      })
+      .join(
+        '',
+      )}</ul>${(r.steps || []).length ? `<div class="day">Zubereitung</div><ol class="steps">${r.steps.map((x, i) => `<li data-a="step" role="button" tabindex="0"><span class="sn">${i + 1}</span><span>${esc(x)}</span></li>`).join('')}</ol><p class="mut" style="font-size:13px">Tipp: Schritt antippen, um ihn abzuhaken.</p>` : ''}
+<div class="row" style="gap:8px;margin-top:12px"><button class="btn p grow" data-a="rtoday" data-id="${r.id}">Heute kochen</button><button class="btn grow" data-a="rshop" data-id="${r.id}">${ic('cart')}Einkaufen</button></div>
+<button class="btn w ghost" style="margin-top:10px" data-a="rdel" data-id="${r.id}">Rezept löschen</button>`,
+    1,
+  );
+};
+document.addEventListener('input', e => {
+  if (e.target.id === 'rsearch') {
+    RQ = e.target.value.toLowerCase();
+    document.querySelectorAll('#rlist .rcard').forEach(c => (c.hidden = !!RQ && !c.dataset.n.includes(RQ)));
+  }
+});
+const addIngs = (list, label) => {
+  const L = S.lists[0];
+  if (!L) return 0;
+  let n = 0;
+  list.forEach(g => {
+    S.items.push({ id: uid(), list: L.id, text: g.n, qty: g.q, done: false, by: who(), note: label || g.r || '' });
+    n++;
+  });
+  return n;
+};
+const EA = {
+  etab(el) {
+    ETAB = el.dataset.id;
+    render();
+  },
+  ewk(el) {
+    EWEEK += +el.dataset.v;
+    render();
+  },
+  rfor(el) {
+    RFOR = el.dataset.id;
+    render();
+  },
+  rfil(el) {
+    RFIL = el.dataset.id;
+    render();
+  },
+  ropen(el) {
+    recSheet(el.dataset.id);
+  },
+  mpick(el) {
+    mealSheet(el.dataset.d, el.dataset.w);
+  },
+  mset(el) {
+    const { d, w, r } = el.dataset;
+    setMeal(d, w, { r });
+    save();
+    close();
+    render();
+    toast(rec(r).name + ' geplant');
+  },
+  mfree(el) {
+    const { d, w } = el.dataset,
+      v = $('#mfree').value.trim();
+    setMeal(d, w, v ? { t: v } : null);
+    save();
+    close();
+    render();
+  },
+  mclr(el) {
+    setMeal(el.dataset.d, el.dataset.w, null);
+    save();
+    close();
+    render();
+  },
+  mtog(el) {
+    const d = el.dataset.d,
+      sh = mealOf(d, 'all');
+    if (sh) {
+      S.meals = S.meals.filter(x => x !== sh);
+      mem().forEach(m => {
+        if (!mealOf(d, m.id) && (sh.r || sh.t))
+          S.meals.push({ id: uid(), date: d, who: m.id, r: sh.r, t: sh.t, by: who() });
+      });
+    } else {
+      const first = mem()
+        .map(m => mealOf(d, m.id))
+        .find(Boolean);
+      S.meals = S.meals.filter(x => !(x.date === d && x.who !== 'all'));
+      S.meals.push({ id: uid(), date: d, who: 'all', r: first ? first.r : '', t: first ? first.t : '', by: who() });
+    }
+    save();
+    close();
+    render();
+    mealSheet(d, mealOf(d, 'all') ? 'all' : (me() || mem()[0]).id);
+  },
+  maway(el) {
+    const { d, m } = el.dataset;
+    S.away = S.away || [];
+    const i = S.away.findIndex(a => a.date === d && a.m === m);
+    if (i >= 0) S.away.splice(i, 1);
+    else S.away.push({ id: uid(), date: d, m });
+    save();
+    render();
+    let w = el.dataset.w;
+    if (w === 'all' && !mealOf(d, 'all')) w = (me() || mem()[0]).id;
+    if (w !== 'all' && !mem().some(x => x.id === w)) w = 'all';
+    mealSheet(d, w);
+  },
+  pref(el) {
+    const m = mem().find(x => x.id === el.dataset.m);
+    m.no = m.no || [];
+    const t = el.dataset.id;
+    m.no = m.no.includes(t) ? m.no.filter(x => x !== t) : m.no.concat(t);
+    save();
+    render();
+  },
+  eshop() {
+    const n = addIngs(shopNeed(weekDays()));
+    save();
+    render();
+    toast(n + ' Zutaten auf „' + S.lists[0].name + '“');
+  },
+  rshop(el) {
+    const r = rec(el.dataset.id),
+      open = S.items.filter(i => !i.done).map(i => i.text.toLowerCase());
+    const n = addIngs(
+      (r.ing || []).map(splitIng).filter(g => !open.includes(g.n.toLowerCase())),
+      r.name,
+    );
+    save();
+    close();
+    render();
+    toast(n ? n + ' Zutaten auf die Einkaufsliste' : 'Alles schon auf der Liste');
+  },
+  rtoday(el) {
+    const d = today(),
+      w = mealOf(d, 'all') || mem().every(m => !mealOf(d, m.id)) ? 'all' : (me() || mem()[0]).id;
+    setMeal(d, w, { r: el.dataset.id });
+    save();
+    close();
+    ETAB = 'plan';
+    EWEEK = 0;
+    render();
+    toast('Für heute geplant');
+  },
+  joinh() {
+    joinSheet();
+  },
+  copycode() {
+    const c = HomeSync.fullCode(),
+      ok = () => toast('Code kopiert');
+    if (navigator.clipboard) navigator.clipboard.writeText(c).then(ok, () => prompt('Code kopieren:', c));
+    else prompt('Code kopieren:', c);
+  },
+  joindo() {
+    const v = $('#joinin').value;
+    if (v.includes(HomeSync.fullCode()) && HomeSync.fullCode()) {
+      toast('Das ist schon dein Haushalt');
+      return;
+    }
+    if (!HomeSync.join(v)) toast('Ungültiger Code');
+  },
+  resync() {
+    HomeSync.resync();
+    toast('Wird abgeglichen …');
+    setTimeout(() => {
+      if (!$('#sh').hidden && $('#syncst')) A.more();
+    }, 1500);
+  },
+  rreg(el) {
+    RREG = el.dataset.id;
+    render();
+  },
+  rate(el) {
+    const r = rec(el.dataset.id),
+      id = me() && me().id;
+    if (!r || !id) return;
+    const v = +el.dataset.v;
+    r.rate = Object.assign({}, r.rate);
+    if (r.rate[id] === v) delete r.rate[id];
+    else r.rate[id] = v;
+    save();
+    render();
+    recSheet(r.id);
+  },
+  auto() {
+    autoSheet();
+  },
+  apres(el) {
+    const { d, m } = el.dataset;
+    S.away = S.away || [];
+    const k = S.away.findIndex(a => a.date === d && a.m === m);
+    if (k >= 0) S.away.splice(k, 1);
+    else S.away.push({ id: uid(), date: d, m });
+    save();
+    render();
+    autoSheet();
+  },
+  atog(el) {
+    const d = el.dataset.d;
+    ATOG[d] = !together(d);
+    autoSheet();
+  },
+  afull() {
+    const L = autoPlan(Date.now());
+    close();
+    ETAB = 'plan';
+    render();
+    toast(L.length ? L.length + ' Mahlzeiten geplant' : 'Alles schon geplant');
+  },
+  a3() {
+    AQ = [];
+    planDays().forEach(d => slotsOf(d).forEach(w => AQ.push({ d, w })));
+    AI = 0;
+    ASEED = Date.now();
+    ASKIP = new Set();
+    if (!AQ.length) {
+      close();
+      toast('Alles schon geplant');
+      return;
+    }
+    stepSheet();
+  },
+  apk(el) {
+    const x = AQ[AI];
+    setMeal(x.d, x.w, { r: el.dataset.r });
+    save();
+    render();
+    AI++;
+    ASKIP = new Set();
+    stepSheet();
+  },
+  arer() {
+    cands(AQ[AI].d, AQ[AI].w, 3, ASEED, ASKIP).forEach(r => ASKIP.add(r.id));
+    ASEED++;
+    stepSheet();
+  },
+  askp() {
+    AI++;
+    ASKIP = new Set();
+    stepSheet();
+  },
+  aend() {
+    close();
+    ETAB = 'plan';
+    render();
+  },
+  rdel(el) {
+    const id = el.dataset.id;
+    close();
+    del(() => {
+      S.recipes = S.recipes.filter(r => r.id !== id);
+      if (RSEED.some(b => b.id === id)) S.recDel = (S.recDel || []).concat(id);
+    }, 'Rezept gelöscht');
+  },
+  step(el) {
+    el.classList.toggle('done');
+  },
+  prefi(el) {
+    const m = mem().find(x => x.id === el.dataset.m),
+      w = el.dataset.id;
+    m.noi = m.noi || [];
+    m.noi = m.noi.includes(w) ? m.noi.filter(x => x !== w) : m.noi.concat(w);
+    save();
+    render();
+  },
+  prefadd(el) {
+    const m = mem().find(x => x.id === el.dataset.m),
+      i = $('#noi-' + m.id),
+      w = (i.value || '').trim();
+    if (!w) return;
+    m.noi = m.noi || [];
+    if (!m.noi.some(x => x.toLowerCase() === w.toLowerCase())) m.noi.push(w);
+    save();
+    render();
+    toast('„' + w + '“ wird bei ' + m.name + ' ausgeblendet');
+  },
+};

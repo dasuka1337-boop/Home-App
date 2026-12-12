@@ -28,7 +28,14 @@
 <script src="js/haptics.js"></script>
 <script src="js/push.js"></script>
 <script src="js/recipes.js"></script>
-<script src="js/app.js"></script>
-<script>if('serviceWorker' in navigator&&location.protocol!=='file:'){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{const u=()=>r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(!document.hidden)u()})});let had=!!navigator.serviceWorker.controller,rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had){had=true;return}if(rl)return;rl=true;location.reload()})}</script>
+<script src="js/app/core.js"></script>
+<script src="js/app/essen.js"></script>
+<script src="js/app/state.js"></script>
+<script src="js/app/pages.js"></script>
+<script src="js/app/dashboard.js"></script>
+<script src="js/app/ui.js"></script>
+<script src="js/app/actions.js"></script>
+<script src="js/app/main.js"></script>
+<script>if('serviceWorker' in navigator&&location.protocol!=='file:'){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{if(!r)return;const u=()=>r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(!document.hidden)u()})});let had=!!navigator.serviceWorker.controller,rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had){had=true;return}if(rl)return;rl=true;location.reload()})}</script>
 </body>
 </html>

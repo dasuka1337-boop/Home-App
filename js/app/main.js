@@ -1,0 +1,144 @@
+/* Forest Wohnung – Start: Ereignisse verdrahten, Sync starten.
+   Teil der App (js/app/*.js). Alle Dateien teilen sich einen gemeinsamen Gültigkeitsbereich und
+   werden in index.html in fester Reihenfolge geladen. */
+Object.assign(A, EA);
+const theme = () => {
+  S.theme === 'auto'
+    ? document.documentElement.removeAttribute('data-theme')
+    : (document.documentElement.dataset.theme = S.theme);
+};
+document.addEventListener('click', e => {
+  if (e.target.closest('#sb a')) {
+    close();
+    return;
+  }
+  if (e.target.closest('nav a')) hap('select');
+  {
+    const g = e.target.closest('section.card[data-go]');
+    if (g && !e.target.closest('[data-a],a,input,button,select,label')) {
+      hap('select');
+      location.hash = '#' + g.dataset.go;
+      return;
+    }
+  }
+  const el = e.target.closest('[data-a]');
+  if (el && A[el.dataset.a]) {
+    if (!el.disabled) hap(HK[el.dataset.a] || 'light');
+    A[el.dataset.a](el);
+  }
+});
+document.addEventListener('submit', e => {
+  e.preventDefault();
+  const f = e.target,
+    k = f.dataset.form;
+  if (!F[k]) return;
+  hap('success');
+  const d = Object.fromEntries(new FormData(f));
+  if (F[k].f.some(x => x[4] && !String(d[x[0]] || '').trim())) return;
+  F[k].ok(d);
+  save();
+  close();
+  render();
+});
+document.addEventListener('input', e => {
+  const r = e.target.closest('[data-r]');
+  if (r) {
+    const v = r.closest('.it').querySelector('.rv');
+    if (v) v.textContent = r.value;
+  }
+});
+document.addEventListener('change', e => {
+  const r = e.target.closest('[data-r]');
+  if (r) {
+    hap('select');
+    act(r.dataset.id, r.dataset.r, r.value);
+    render();
+  }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('#sh').hidden) close();
+});
+window.addEventListener('hashchange', go);
+theme();
+go();
+if (window.HomePush) HomePush.getMember = () => me();
+Promise.resolve()
+  .then(() => homeApi.scenes && homeApi.scenes())
+  .then(r => {
+    SCN = r || [];
+    if (cur === 'uebersicht' || cur === 'steuerung') render();
+  })
+  .catch(() => {});
+loadSens();
+setInterval(loadSens, 30000);
+if (!me())
+  setTimeout(() => {
+    if (!me() && $('#sh').hidden) pickWho();
+  }, 1200);
+/* Blatt per Wischen nach unten schliessen */
+{
+  const pn = $('.pn');
+  let y0 = null,
+    dy = 0;
+  pn.addEventListener(
+    'touchstart',
+    e => {
+      if (pn.scrollTop > 0 && !e.target.closest('.grab,h2')) return;
+      y0 = e.touches[0].clientY;
+      dy = 0;
+      pn.style.transition = 'none';
+    },
+    { passive: true },
+  );
+  pn.addEventListener(
+    'touchmove',
+    e => {
+      if (y0 === null) return;
+      dy = e.touches[0].clientY - y0;
+      if (dy > 0) {
+        pn.style.transform = `translateY(${dy}px)`;
+        if (e.cancelable) e.preventDefault();
+      } else {
+        y0 = null;
+        pn.style.transform = '';
+      }
+    },
+    { passive: false },
+  );
+  pn.addEventListener('touchend', () => {
+    if (y0 === null) return;
+    y0 = null;
+    pn.style.transition = 'transform .2s ease-out';
+    if (dy > 90) {
+      hap('light');
+      pn.style.transform = 'translateY(100%)';
+      setTimeout(() => {
+        close();
+        pn.style.transform = '';
+        pn.style.transition = '';
+      }, 200);
+    } else pn.style.transform = '';
+  });
+}
+if (window.HomeSync) {
+  HomeSync.onSynced(() => {
+    const c1 = migR(),
+      c2 = migM();
+    if (c1 || c2) {
+      save();
+      render();
+    }
+  });
+  HomeSync.start(
+    () => {
+      if (!S.lists.some(l => l.id === S.cur) && S.lists[0]) S.cur = S.lists[0].id;
+      store();
+      render();
+    },
+    () => S,
+  );
+  HomeSync.onStatus(() => {
+    const x = $('#syncst');
+    if (x) x.textContent = HomeSync.status();
+  });
+}
