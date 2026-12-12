@@ -92,3 +92,9 @@ synchronisiert. Jedes Gerät merkt sich lokal, wer es benutzt (`forestHome.me`).
 Neue Einträge, Abhaken, Gießen, Wartung und Geräteaktionen speichern den Namen
 (`by`, `doneBy`, `lastBy`). Rollen sind in `ROLES` in `js/app.js` definiert (derzeit
 `user` = Mitglied); weitere Rollen mit eigenen Rechten lassen sich dort ergänzen.
+
+## Version
+
+Die Versionsnummer steht in `js/version.js` und wird unter **Mehr** sowie unten auf
+jeder Seite angezeigt. Bei jeder Änderung dort erhöhen und `VERSION` in `sw.js`
+gleich setzen, damit Handys die neue Version laden.
