@@ -21,25 +21,13 @@ const ic=n=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></sv
 /* ==== Essen: Wochenplan, Rezepte, Vorlieben ==== */
 const TAGS=[['huhn','Hähnchen','🐔'],['speck','Speck','🥓'],['rind','Rind','🐄'],['schwein','Schwein','🐖'],['lamm','Lamm','🐑'],['fisch','Fisch','🐟'],['meer','Meeresfrüchte','🦐'],['veggie','Vegetarisch','🥦'],['scharf','Scharf','🌶️'],['laktose','Milchprodukte','🧀'],['gluten','Gluten','🌾'],['nuss','Nüsse','🥜']];
 const tagE=t=>(TAGS.find(x=>x[0]===t)||[])[2]||'';
-const RSEED=[
-['r1','Hähnchen-Curry mit Gemüse','🍛',['huhn','scharf'],30,85,['400 g Hähnchenbrust','1 Dose Kokosmilch','2 Paprika','1 Zucchini','2 EL Currypaste','200 g Reis']],
-['r2','Ofengemüse mit Feta','🥕',['veggie','laktose'],40,82,['600 g Kartoffeln','2 Paprika','1 Zucchini','200 g Feta','1 Zwiebel']],
-['r3','Spaghetti Carbonara','🍝',['speck','laktose','gluten'],25,45,['400 g Spaghetti','150 g Speck','3 Eier','80 g Parmesan']],
-['r4','Chili con Carne','🌶️',['rind','scharf'],45,60,['500 g Rinderhack','1 Dose Kidneybohnen','1 Dose Mais','1 Dose Tomaten','1 Zwiebel']],
-['r5','Lachs mit Brokkoli & Quinoa','🐟',['fisch'],25,92,['2 Lachsfilets','1 Brokkoli','150 g Quinoa','1 Zitrone']],
-['r6','Hähnchen-Bowl','🥗',['huhn'],25,90,['300 g Hähnchenbrust','150 g Reis','1 Avocado','1 Gurke','150 g Edamame']],
-['r7','Linsen-Dal mit Spinat','🥘',['veggie','scharf'],35,88,['250 g rote Linsen','1 Dose Tomaten','1 Dose Kokosmilch','200 g Spinat','1 Zwiebel']],
-['r8','Schweinegeschnetzeltes','🍖',['schwein','laktose','gluten'],30,50,['500 g Schweinefilet','250 g Champignons','200 ml Sahne','400 g Spätzle']],
-['r9','Gemüse-Omelett','🍳',['veggie','laktose'],15,78,['4 Eier','1 Paprika','100 g Spinat','50 g Käse']],
-['r10','Hähnchen-Wraps','🌯',['huhn','gluten','laktose'],20,72,['300 g Hähnchenbrust','4 Wraps','1 Salat','2 Tomaten','150 g Joghurt']],
-['r11','Flammkuchen mit Speck','🥓',['speck','laktose','gluten'],25,40,['1 Flammkuchenteig','200 g Schmand','100 g Speckwürfel','2 Zwiebeln']],
-['r12','Gemüsesuppe','🍲',['veggie'],40,90,['3 Karotten','1 Lauch','3 Kartoffeln','1 Sellerie','1 L Gemüsebrühe']],
-['r13','Hähnchen mit Süßkartoffel','🍠',['huhn'],35,88,['400 g Hähnchenbrust','2 Süßkartoffeln','1 Brokkoli','1 Zitrone']],
-['r14','Thai-Garnelen-Pfanne','🦐',['meer','scharf'],20,80,['300 g Garnelen','200 g Reisnudeln','1 Pak Choi','1 Limette','2 EL Sojasauce']]
-].map(r=>({id:r[0],name:r[1],emoji:r[2],tags:r[3],mins:r[4],health:r[5],ing:r[6]}));
+const RSEED=(window.RECIPES||[]).map(r=>({id:r[0],name:r[1],emoji:r[2],tags:r[3],mins:r[4],health:r[5],ing:r[6],steps:r[7]||[]}));
 let ETAB='plan',EWEEK=0,RFOR='all',RQ='',RFIL='';
 const mem=()=>S.members||[];
-const okFor=(r,ids)=>ids.every(id=>{const m=mem().find(x=>x.id===id);return!m||!(r.tags||[]).some(t=>(m.no||[]).includes(t))});
+const INGS=[['paprika','Paprika','paprika(?!pulver)'],['zucchini','Zucchini'],['aubergine','Aubergine'],['pilze','Pilze','champignon|pilz'],['zwiebel','Zwiebeln','zwiebel'],['knoblauch','Knoblauch'],['brokkoli','Brokkoli'],['blumenkohl','Blumenkohl'],['spinat','Spinat'],['tomate','Tomaten','tomate'],['karotte','Karotten','karotte|möhre'],['erbsen','Erbsen','(^|\\s)erbse'],['mais','Mais','(^|\\s)mais'],['bohnen','Bohnen','bohne'],['linsen','Linsen','linse'],['kichererbsen','Kichererbsen','kichererbse'],['avocado','Avocado'],['gurke','Gurke'],['sellerie','Sellerie'],['lauch','Lauch','lauch|porree'],['kohl','Kohl','kohl(?!rabi)'],['spargel','Spargel'],['suesskart','Süßkartoffel','süßkartoffel'],['oliven','Oliven','olive(?!nöl)'],['koriander','Koriander'],['kokos','Kokos'],['ei','Eier','(^|\\s)(ei|eier)(\\s|$)'],['ingwer','Ingwer'],['chili','Chili','chili']];
+const ingRx=w=>{const d=INGS.find(x=>x[0]===w);try{return new RegExp(d?(d[2]||d[0]):w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i')}catch(e){return/^$/}};
+const ingHit=(r,w)=>{const x=ingRx(w);return(r.ing||[]).some(s=>x.test(splitIng(s).n))};
+const okFor=(r,ids)=>ids.every(id=>{const m=mem().find(x=>x.id===id);return!m||(!(r.tags||[]).some(t=>(m.no||[]).includes(t))&&!(m.noi||[]).some(w=>ingHit(r,w)))});
 const rec=id=>(S.recipes||[]).find(r=>r.id===id);
 const away=(d,m)=>(S.away||[]).some(a=>a.date===d&&a.m===m);
 const mealOf=(d,w)=>(S.meals||[]).find(x=>x.date===d&&x.who===w);
@@ -72,7 +60,10 @@ return`<div class="chips">${[['all','Für beide']].concat(mem().map(m=>[m.id,'F�
 <div class="chips">${[['','Alle'],['fit','♥ Gesund'],['fast','⏱ Schnell'],['veggie','🥦 Veggie'],['huhn','🐔 Hähnchen'],['fisch','🐟 Fisch']].map(c=>`<button class="chip sm" aria-pressed="${RFIL===c[0]}" data-a="rfil" data-id="${c[0]}">${c[1]}</button>`).join('')}</div>
 <input class="srch" id="rsearch" type="search" placeholder="Rezept suchen …" value="${esc(RQ)}" autocomplete="off">
 <div id="rlist">${L.map(r=>`<button class="card rcard" data-a="ropen" data-id="${r.id}" data-n="${esc(r.name.toLowerCase())}"><span class="remo">${esc(r.emoji||'🍽')}</span><span class="grow"><b>${esc(r.name)}</b><span class="rmeta">${hBadge(r.health)}<span class="mut">⏱ ${r.mins} Min</span><span>${r.tags.map(tagE).join(' ')}</span></span><span class="mut rfit">passt: ${mem().filter(m=>okFor(r,[m.id])).map(m=>esc(m.name)).join(', ')||'niemandem'}</span></span></button>`).join('')||`<section class="card">${empty('Keine passenden Rezepte')}</section>`}</div>`};
-const essPref=()=>mem().map(m=>`<section class="card"><div class="hd"><h3>${av(m.id)} ${esc(m.name)} möchte nicht …</h3></div><div class="chips wrap">${TAGS.map(t=>`<button class="chip sm ${(m.no||[]).includes(t[0])?'no':''}" data-a="pref" data-m="${m.id}" data-id="${t[0]}">${t[2]} ${t[1]}</button>`).join('')}</div><p class="mut">Durchgestrichen = wird bei Rezepten für ${esc(m.name)} ausgeblendet.</p></section>`).join('')+`<p class="mut" style="text-align:center">Rezepte für „beide“ berücksichtigen die Vorlieben von allen.</p>`;
+const essPref=()=>mem().map(m=>{const own=(m.noi||[]).filter(w=>!INGS.some(x=>x[0]===w));return`<section class="card"><div class="hd"><h3>${av(m.id)} ${esc(m.name)} möchte nicht …</h3></div><div class="day" style="margin-top:4px">Fleisch, Fisch & Sonstiges</div><div class="chips wrap">${TAGS.map(t=>`<button class="chip sm ${(m.no||[]).includes(t[0])?'no':''}" data-a="pref" data-m="${m.id}" data-id="${t[0]}">${t[2]} ${t[1]}</button>`).join('')}</div>
+<div class="day">Gemüse & Zutaten</div><div class="chips wrap">${INGS.map(t=>`<button class="chip sm ${(m.noi||[]).includes(t[0])?'no':''}" data-a="prefi" data-m="${m.id}" data-id="${t[0]}">${t[1]}</button>`).join('')}${own.map(w=>`<button class="chip sm no" data-a="prefi" data-m="${m.id}" data-id="${esc(w)}">${esc(w)} ✕</button>`).join('')}</div>
+<div class="row" style="gap:8px;margin-top:10px"><input class="srch" style="margin:0" id="noi-${m.id}" type="text" maxlength="30" placeholder="Andere Zutat, z. B. Rosinen" autocomplete="off"><button class="btn" data-a="prefadd" data-m="${m.id}">Hinzufügen</button></div>
+<p class="mut">Durchgestrichen = Rezepte damit werden für ${esc(m.name)} ausgeblendet.</p></section>`}).join('')+`<p class="mut" style="text-align:center">Rezepte für „beide“ berücksichtigen die Vorlieben von allen.</p>`;
 const essen=()=>`<div class="seg2">${[['plan','Plan'],['rez','Rezepte'],['pref','Vorlieben']].map(t=>`<button aria-pressed="${ETAB===t[0]}" data-a="etab" data-id="${t[0]}">${t[1]}</button>`).join('')}</div>`+(ETAB==='rez'?essRez():ETAB==='pref'?essPref():essPlan());
 const mealSheet=(d,w)=>{const isAll=w==='all',m=mem().find(x=>x.id===w),x=mealOf(d,w),ids=isAll?present(d):[w];
 const L=(S.recipes||[]).filter(r=>okFor(r,ids)).sort((a,b)=>b.health-a.health);
@@ -84,7 +75,7 @@ openSheet(`${dayLbl(d)} · ${isAll?'Zusammen':esc(m?m.name:'')}`,
 const setMeal=(d,w,o)=>{S.meals=S.meals||[];let x=mealOf(d,w);if(!o){if(x)S.meals=S.meals.filter(y=>y!==x);return}if(!x){x={id:uid(),date:d,who:w,by:who()};S.meals.push(x)}Object.assign(x,{r:'',t:''},o)};
 const recSheet=id=>{const r=rec(id);if(!r)return;openSheet(`${r.emoji} ${r.name}`,`<div class="rmeta" style="margin-bottom:10px">${hBadge(r.health)}<span class="mut">⏱ ${r.mins} Min</span>${r.tags.map(t=>`<span class="tg">${tagE(t)} ${(TAGS.find(x=>x[0]===t)||[])[1]||t}</span>`).join('')}</div>
 <p class="mut">Passt für: ${mem().filter(m=>okFor(r,[m.id])).map(m=>esc(m.name)).join(', ')||'niemanden'}</p>
-<div class="day">Zutaten</div><ul class="ing">${(r.ing||[]).map(s=>{const g=splitIng(s);return`<li><span>${esc(g.n)}</span><span class="mut">${esc(g.q)}</span></li>`}).join('')}</ul>
+<div class="day">Zutaten</div><ul class="ing">${(r.ing||[]).map(s=>{const g=splitIng(s);return`<li><span>${esc(g.n)}</span><span class="mut">${esc(g.q)}</span></li>`}).join('')}</ul>${(r.steps||[]).length?`<div class="day">Zubereitung</div><ol class="steps">${r.steps.map((x,i)=>`<li data-a="step" role="button" tabindex="0"><span class="sn">${i+1}</span><span>${esc(x)}</span></li>`).join('')}</ol><p class="mut" style="font-size:13px">Tipp: Schritt antippen, um ihn abzuhaken.</p>`:''}
 <div class="row" style="gap:8px;margin-top:12px"><button class="btn p grow" data-a="rtoday" data-id="${r.id}">Heute kochen</button><button class="btn grow" data-a="rshop" data-id="${r.id}">${ic('cart')}Einkaufen</button></div>
 <button class="btn w ghost" style="margin-top:10px" data-a="rdel" data-id="${r.id}">Rezept löschen</button>`,1)};
 document.addEventListener('input',e=>{if(e.target.id==='rsearch'){RQ=e.target.value.toLowerCase();document.querySelectorAll('#rlist .rcard').forEach(c=>c.hidden=!!RQ&&!c.dataset.n.includes(RQ))}});
@@ -106,7 +97,10 @@ pref(el){const m=mem().find(x=>x.id===el.dataset.m);m.no=m.no||[];const t=el.dat
 eshop(){const n=addIngs(shopNeed(weekDays()));save();render();toast(n+' Zutaten auf „'+S.lists[0].name+'“')},
 rshop(el){const r=rec(el.dataset.id),open=S.items.filter(i=>!i.done).map(i=>i.text.toLowerCase());const n=addIngs((r.ing||[]).map(splitIng).filter(g=>!open.includes(g.n.toLowerCase())),r.name);save();close();render();toast(n?n+' Zutaten auf die Einkaufsliste':'Alles schon auf der Liste')},
 rtoday(el){const d=today(),w=mealOf(d,'all')||mem().every(m=>!mealOf(d,m.id))?'all':(me()||mem()[0]).id;setMeal(d,w,{r:el.dataset.id});save();close();ETAB='plan';EWEEK=0;render();toast('Für heute geplant')},
-rdel(el){const id=el.dataset.id;close();del(()=>S.recipes=S.recipes.filter(r=>r.id!==id),'Rezept gelöscht')}};
+rdel(el){const id=el.dataset.id;close();del(()=>{S.recipes=S.recipes.filter(r=>r.id!==id);if(RSEED.some(b=>b.id===id))S.recDel=(S.recDel||[]).concat(id)},'Rezept gelöscht')},
+step(el){el.classList.toggle('done')},
+prefi(el){const m=mem().find(x=>x.id===el.dataset.m),w=el.dataset.id;m.noi=m.noi||[];m.noi=m.noi.includes(w)?m.noi.filter(x=>x!==w):m.noi.concat(w);save();render()},
+prefadd(el){const m=mem().find(x=>x.id===el.dataset.m),i=$('#noi-'+m.id),w=(i.value||'').trim();if(!w)return;m.noi=m.noi||[];if(!m.noi.some(x=>x.toLowerCase()===w.toLowerCase()))m.noi.push(w);save();render();toast('„'+w+'“ wird bei '+m.name+' ausgeblendet')}};
 
 /* ---- State ---- */
 const seed=()=>{const t=today(),a=n=>addD(t,n);return{
@@ -116,7 +110,7 @@ items:[['l1','Milch','2 l'],['l1','Eier','10'],['l1','Vollkornbrot','1'],['l1','
 events:[[0,'17:00','Paket beim Nachbarn abholen',''],[1,'09:30','Handwerker: Wasserhahn Küche','Schlüssel bereitlegen'],[3,'14:15','Zahnarzt','Kontrolle'],[6,'','Geburtstag Oma','Kuchen mitbringen'],[9,'10:00','Zählerablesung Vermieter','']].map(x=>({id:uid(),date:a(x[0]),time:x[1],title:x[2],note:x[3]})),
 maint:[['Heizung entlüften',180,-190],['Rauchmelder testen',30,-12],['Filter Dunstabzug reinigen',90,-80],['Entkalken Kaffeemaschine',60,-61],['Siphon Waschbecken reinigen',120,-30]].map(x=>({id:uid(),title:x[0],days:x[1],last:a(x[2])})),
 plants:[['Monstera','Wohnzimmer',7,-7],['Ficus','Wohnzimmer',10,-4],['Küchenkräuter','Küche',3,-4],['Bogenhanf','Schlafzimmer',14,-5],['Orchidee','Bad',7,-2]].map(x=>({id:uid(),name:x[0],room:x[1],days:x[2],last:a(x[3])})),
-ideas:[],history:[],recipes:RSEED.map(r=>Object.assign({},r,{tags:r.tags.slice(),ing:r.ing.slice()})),meals:[],away:[],
+ideas:[],history:[],recipes:[],recDel:[],meals:[],away:[],
 members:[{id:'m1',name:'Philipp',role:'user'},{id:'m2',name:'Geraldine',role:'user'}],
 tasks:[['Geschirrspüler ausräumen','d',''],['Bett lüften','d',t],['Müll rausbringen','w',''],['Staubsaugen','w',a(-8)],['Bad putzen','w',a(-9)],['Glühbirne im Flur wechseln','o','']].map(x=>({id:uid(),title:x[0],freq:x[1],done:x[2]})),
 devices:[{id:'l1',type:'light',room:'Wohnzimmer',name:'Stehlampe',on:true,val:70},{id:'l2',type:'light',room:'Küche',name:'Deckenlicht',on:false,val:100},{id:'l3',type:'light',room:'Schlafzimmer',name:'Nachttischlampe',on:false,val:40},
@@ -127,6 +121,9 @@ log:[{t:'07:12',m:'Haustür: verriegelt'},{t:'06:45',m:'Schlafzimmer Rollladen: 
 let S;
 try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
 S=Object.assign(seed(),S&&typeof S==='object'?S:{});
+const migR=()=>{let ch=false;S.recipes=S.recipes||[];const del=S.recDel||[];
+RSEED.forEach(b=>{const x=S.recipes.find(r=>r.id===b.id);if(x){if(!x.by&&(!x.steps||!x.steps.length)&&x.name===b.name){x.steps=b.steps.slice();ch=true}}else if(!del.includes(b.id)){S.recipes.push(JSON.parse(JSON.stringify(b)));ch=true}});return ch};
+migR();
 (S.members||[]).forEach(m=>{if(!m.no)m.no=m.name==='Geraldine'?['rind','schwein','lamm']:[]});
 const store=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
 const save=()=>{store();window.HomeSync&&HomeSync.push(S)};
@@ -246,7 +243,7 @@ return`<section class="card"><div class="hd"><h3>Diese Woche erledigt</h3></div>
 /* ---- Haptik ---- */
 const hap=k=>{try{window.haptic&&haptic(k)}catch(e){}};
 const HK={tas:'select',tick:'medium',task:'medium',dev:'medium',vote:'medium',temp:'select',theme:'select',list:'select',wtog:'select',wmove:'select',istat:'select',
-scene:'success',mset:'success',rtoday:'success',eshop:'success',rshop:'success',pref:'select',etab:'select',rfor:'select',rfil:'select',ewk:'select',mtog:'select',maway:'select',back:'light',rdel:'warn',water:'success',donem:'success',iam:'success',delitem:'warn',delt:'warn',delev:'warn',delidea:'warn',dellist:'warn',delm:'warn',delp:'warn',clear:'warn',undo:'medium'};
+scene:'success',mset:'success',rtoday:'success',eshop:'success',rshop:'success',pref:'select',prefi:'select',prefadd:'success',step:'select',etab:'select',rfor:'select',rfil:'select',ewk:'select',mtog:'select',maway:'select',back:'light',rdel:'warn',water:'success',donem:'success',iam:'success',delitem:'warn',delt:'warn',delev:'warn',delidea:'warn',dellist:'warn',delm:'warn',delp:'warn',clear:'warn',undo:'medium'};
 const TABS=['uebersicht','essen','steuerung'],MORE=['einkauf','termine','aufgaben','pflanzen','wartung','wuensche'];
 const QUICK=[['item','Einkauf','cart'],['event','Termin','cal'],['task','Aufgabe','list'],['plant','Pflanze','leaf'],['maint','Wartung','wr'],['idea','Wunsch','idea'],['recipe','Rezept','meal']];
 const IST={neu:'Neu',geplant:'Geplant',fertig:'Fertig'},NAME='forestHome.name',VOTED='forestHome.voted';
@@ -268,7 +265,7 @@ maint:{t:'Wartung hinzufügen',f:[['title','Bezeichnung','text','',1],['days','I
 plant:{t:'Pflanze hinzufügen',f:[['name','Name','text','',1],['room','Raum','text','',1],['days','Gießen alle (Tage)','number','7',1,'min="1" max="365" inputmode="numeric"'],['last','Zuletzt gegossen','date',today(),1]],ok:d=>S.plants.push({id:uid(),name:d.name.trim(),room:d.room.trim(),days:Math.max(1,+d.days||1),last:d.last})},
 idea:{t:'Funktion wünschen',f:[['title','Was soll die App können?','text','',1],['note','Details (optional)','textarea',''],['by','Dein Name','text',()=>{try{return who()||localStorage.getItem(NAME)||''}catch(e){return''}}]],ok:d=>{try{localStorage.setItem(NAME,d.by.trim())}catch(e){}(S.ideas=S.ideas||[]).push({id:uid(),title:d.title.trim(),note:(d.note||'').trim(),by:d.by.trim(),status:'neu',votes:0,created:today()})}},
 task:{t:'Aufgabe hinzufügen',f:[['title','Aufgabe','text','',1],['freq','Wiederholung','select','w',0,[['d','täglich'],['w','wöchentlich'],['o','einmalig']]],['as','Zuständig','select','rot',0,()=>[['rot','Im Wechsel'],['all','Alle']].concat((S.members||[]).map(m=>[m.id,m.name]))]],ok:d=>S.tasks.push({id:uid(),title:d.title.trim(),freq:d.freq,done:'',by:who(),rot:d.as==='rot',as:d.as==='rot'?((me()||S.members[0]||{}).id||''):d.as==='all'?'':d.as})},
-recipe:{t:'Rezept hinzufügen',f:[['name','Name','text','',1],['emoji','Symbol (Emoji)','text','🍽'],['meat','Fleisch / Fisch','select','',0,[['','keins (vegetarisch)'],['huhn','Hähnchen'],['speck','Speck'],['rind','Rind'],['schwein','Schwein'],['lamm','Lamm'],['fisch','Fisch'],['meer','Meeresfrüchte']]],['mins','Zeit in Minuten','number','30',1,'min="1" max="600" inputmode="numeric"'],['health','Wie gesund?','select','65',0,[['90','sehr gesund'],['75','gesund'],['60','ausgewogen'],['40','Gönn-Essen']]],['extra','Weitere Merkmale','select','',0,[['','—'],['scharf','scharf'],['laktose','mit Milchprodukten'],['gluten','mit Gluten']]],['ing','Zutaten (eine pro Zeile, z. B. 200 g Reis)','textarea','']],ok:d=>{const tags=[d.meat||'veggie'].concat(d.extra?[d.extra]:[]);(S.recipes=S.recipes||[]).push({id:uid(),name:d.name.trim(),emoji:(d.emoji||'🍽').trim().slice(0,4),tags,mins:Math.max(1,+d.mins||30),health:+d.health||65,ing:d.ing.split('\n').map(x=>x.trim()).filter(Boolean),by:who()})}},
+recipe:{t:'Rezept hinzufügen',f:[['name','Name','text','',1],['emoji','Symbol (Emoji)','text','🍽'],['meat','Fleisch / Fisch','select','',0,[['','keins (vegetarisch)'],['huhn','Hähnchen'],['speck','Speck'],['rind','Rind'],['schwein','Schwein'],['lamm','Lamm'],['fisch','Fisch'],['meer','Meeresfrüchte']]],['mins','Zeit in Minuten','number','30',1,'min="1" max="600" inputmode="numeric"'],['health','Wie gesund?','select','65',0,[['90','sehr gesund'],['75','gesund'],['60','ausgewogen'],['40','Gönn-Essen']]],['extra','Weitere Merkmale','select','',0,[['','—'],['scharf','scharf'],['laktose','mit Milchprodukten'],['gluten','mit Gluten']]],['ing','Zutaten (eine pro Zeile, z. B. 200 g Reis)','textarea',''],['steps','Zubereitung (ein Schritt pro Zeile, optional)','textarea','']],ok:d=>{const tags=[d.meat||'veggie'].concat(d.extra?[d.extra]:[]);(S.recipes=S.recipes||[]).push({id:uid(),name:d.name.trim(),emoji:(d.emoji||'🍽').trim().slice(0,4),tags,mins:Math.max(1,+d.mins||30),health:+d.health||65,ing:d.ing.split('\n').map(x=>x.trim()).filter(Boolean),steps:(d.steps||'').split('\n').map(x=>x.trim()).filter(Boolean),by:who()})}},
 member:{t:'Person hinzufügen',f:[['name','Name','text','',1]],ok:d=>{const m={id:uid(),name:d.name.trim(),role:'user'};(S.members=S.members||[]).push(m);try{localStorage.setItem(ME,m.id)}catch(e){}}}};
 const field=f=>{const v=typeof f[3]==='function'?f[3]():f[3];return f[2]==='textarea'?`<label class="fld">${f[1]}<textarea name="${f[0]}" rows="4" maxlength="600">${esc(v)}</textarea></label>`:`<label class="fld">${f[1]}${f[2]==='select'?`<select name="${f[0]}">${(typeof f[5]==='function'?f[5]():f[5]).map(o=>`<option value="${o[0]}"${o[0]===f[3]?' selected':''}>${o[1]}</option>`).join('')}</select>`:`<input name="${f[0]}" type="${f[2]}" value="${esc(v)}"${f[4]?' required':''} ${f[5]||''} autocomplete="off" maxlength="80">`}</label>`};
 const openSheet=(title,html,nf)=>{$('#st').textContent=title;$('#sb').innerHTML=html;$('#sh').hidden=false;const i=!nf&&$('#sb input,#sb select,#sb a');if(i)setTimeout(()=>i.focus(),50)};
@@ -364,5 +361,5 @@ pn.addEventListener('touchstart',e=>{if(pn.scrollTop>0&&!e.target.closest('.grab
 pn.addEventListener('touchmove',e=>{if(y0===null)return;dy=e.touches[0].clientY-y0;if(dy>0){pn.style.transform=`translateY(${dy}px)`;if(e.cancelable)e.preventDefault()}else{y0=null;pn.style.transform=''}},{passive:false});
 pn.addEventListener('touchend',()=>{if(y0===null)return;y0=null;pn.style.transition='transform .2s ease-out';
 if(dy>90){hap('light');pn.style.transform='translateY(100%)';setTimeout(()=>{close();pn.style.transform='';pn.style.transition=''},200)}else pn.style.transform=''})}
-if(window.HomeSync){HomeSync.start(()=>{if(!S.lists.some(l=>l.id===S.cur)&&S.lists[0])S.cur=S.lists[0].id;store();render()},()=>S);HomeSync.onStatus(()=>{const x=$('#syncst');if(x)x.textContent=HomeSync.status()})}
+if(window.HomeSync){HomeSync.start(()=>{if(migR())setTimeout(save,500);if(!S.lists.some(l=>l.id===S.cur)&&S.lists[0])S.cur=S.lists[0].id;store();render()},()=>S);HomeSync.onStatus(()=>{const x=$('#syncst');if(x)x.textContent=HomeSync.status()})}
 }

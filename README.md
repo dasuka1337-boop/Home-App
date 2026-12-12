@@ -159,3 +159,4 @@ Workflows nach 60 Tagen ohne Commits – dann einmal unter *Actions* wieder akti
 - **Vorlieben**: pro Person abhaken, was sie nicht möchte (z. B. Rind, Schwein). Rezepte für „beide“ berücksichtigen alle.
 - **Einkaufsliste**: Zutaten der geplanten Woche oder eines Rezepts mit einem Tipp auf die erste Liste.
 - Gemeinsame Daten: `recipes`, `meals`, `away` (synchronisiert wie alle anderen Listen).
+- **Ab 1.1.0:** 70 Rezepte mit Schritt-für-Schritt-Anleitung (`js/recipes.js`, Schritte zum Abhaken), Abwahl einzelner Zutaten/Gemüse pro Person (`member.noi`) inkl. eigener Einträge. Neue Standard-Rezepte werden bei bestehenden Haushalten automatisch ergänzt; gelöschte Standard-Rezepte merkt sich `recDel`.
