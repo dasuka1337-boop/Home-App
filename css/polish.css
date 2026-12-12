@@ -205,3 +205,11 @@ background:linear-gradient(150deg,#3a7050 0%,#2a5239 45%,#1f3d2b 100%);margin-bo
 .chip.bad{background:var(--line);border-color:var(--mut)}
 .avr{gap:8px;min-height:40px}
 .dn.sm{width:34px;padding:3px 0;font-size:11px;border-radius:9px}
+.prow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.prow .dn.sm small{font-size:14px}
+.pchips{display:flex;flex-wrap:wrap;gap:6px}
+.pchips .chip{display:inline-flex;align-items:center;gap:6px;padding:0 10px 0 4px}
+.pchips .chip .av{width:24px;height:24px;margin:0;box-shadow:none}
+.pchips .chip.no .av{opacity:.5}
+.pchips .chip[data-a=atog]{padding:0 12px}
+.chip[disabled]{opacity:.6}
