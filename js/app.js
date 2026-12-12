@@ -13,7 +13,7 @@ const hm=()=>new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-dig
 /* ---- Icons ---- */
 const P={home:'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',cart:'M3 4h2l2.4 11h10.2L20 7H6M9 20h.01M17 20h.01',cal:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
 rc:'M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6',more:'M5 12h.01M12 12h.01M19 12h.01',wr:'M14 7a4 4 0 105 5l-9 9a2 2 0 01-3-3l9-9',
-leaf:'M5 19c0-8 5-14 15-14 0 10-6 15-14 15M5 19l8-8',list:'M4 6l2 2 3-3M12 7h8M4 14l2 2 3-3M12 15h8',user:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21c0-4 4-6 8-6s8 2 8 6',idea:'M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3',up:'M12 19V5M5 12l7-7 7 7',plus:'M12 5v14M5 12h14',minus:'M5 12h14',
+leaf:'M5 19c0-8 5-14 15-14 0 10-6 15-14 15M5 19l8-8',list:'M4 6l2 2 3-3M12 7h8M4 14l2 2 3-3M12 15h8',user:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21c0-4 4-6 8-6s8 2 8 6',sliders:'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M16 4v4M10 10v4M18 16v4',sun:'M12 4V2M12 22v-2M4 12H2M22 12h-2M5.6 5.6 4.2 4.2M19.8 19.8l-1.4-1.4M5.6 18.4l-1.4 1.4M19.8 4.2l-1.4 1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8',moon:'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5',film:'M4 4h16v16H4zM8 4v16M16 4v16M4 9h4M4 15h4M16 9h4M16 15h4',power:'M12 3v9M6.3 7.3a8 8 0 1 0 11.4 0',idea:'M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3',up:'M12 19V5M5 12l7-7 7 7',plus:'M12 5v14M5 12h14',minus:'M5 12h14',
 trash:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',bulb:'M9 18h6M10 21h4M12 3a6 6 0 00-4 10c1 1 1 2 1 3h6c0-1 0-2 1-3a6 6 0 00-4-10z',
 lock:'M6 11h12v9H6zM8 11V8a4 4 0 018 0v3',blind:'M4 4h16M6 8h12M6 12h12M6 16h12M12 16v4',therm:'M10 14V5a2 2 0 014 0v9a4 4 0 11-4 0z',
 chk:'M4 12l5 5L20 6',drop:'M12 3s6 7 6 11a6 6 0 01-12 0c0-4 6-11 6-11z',info:'M12 8h.01M11 12h1v5h1M3 12a9 9 0 1018 0 9 9 0 10-18 0'};
@@ -65,13 +65,8 @@ const evRow=e=>`<div class="it"><div class="grow"><b>${esc(e.title)}</b><div cla
 const modules=[
 {id:'uebersicht',title:'Übersicht',icon:'home',add:'quick',render(){
 const h=new Date().getHours(),g=h<11?'Guten Morgen':h<18?'Guten Tag':'Guten Abend';
-const pl=S.plants.filter(p=>left(p)<=0),mt=S.maint.filter(m=>left(m)<=0).sort((a,b)=>left(a)-left(b)),tk=S.tasks.filter(t=>!isDone(t)).length,sh=S.items.filter(i=>!i.done).length,e3=evs().slice(0,3);
-return`<div class="hello"><h2>${g}!</h2><div class="mut">${esc(new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))}</div></div>
-<section class="card"><div class="hd"><h3>Nächste Termine</h3><a href="#termine">Alle</a></div>${e3.length?e3.map(e=>`<div class="it"><div class="grow"><b>${esc(e.title)}</b><div class="mut">${dayLbl(e.date)}${e.time?', '+esc(e.time)+' Uhr':''}</div></div></div>`).join(''):empty('Keine anstehenden Termine')}</section>
-<div class="grid" style="margin-bottom:14px"><a class="stat" href="#aufgaben"><span class="mut">Offene Aufgaben</span><b>${tk}</b></a><a class="stat" href="#einkauf"><span class="mut">Einkauf offen</span><b>${sh}</b></a></div>
-<section class="card"><div class="hd"><h3>Heute gießen</h3><a href="#pflanzen">Pflanzen</a></div>${pl.length?pl.map(p=>`<div class="it"><div class="grow">${esc(p.name)} <span class="mut">· ${esc(p.room)}</span></div><span class="badge d">${left(p)<0?'überfällig':'heute'}</span></div>`).join(''):empty('Alle Pflanzen sind versorgt')}</section>
-<section class="card"><div class="hd"><h3>Wartung</h3><a href="#wartung">Alle</a></div>${mt.length?mt.map(m=>`<div class="it"><div class="grow">${esc(m.title)}</div><span class="badge d">${lbl(left(m)).replace('seit ','').replace(' überfällig',' überfällig')}</span></div>`).join(''):empty('Nichts fällig')}</section>
-<section class="card"><div class="hd"><h3>Schnellschalter</h3><a href="#steuerung">Steuerung</a></div>${['l1','l2','d1'].map(id=>{const d=dev(id);if(!d)return'';const on=d.type==='lock'?d.locked:d.on;return`<div class="it"><span class="grow">${esc(d.name)} <span class="mut">· ${esc(d.room)}</span></span><span class="mut">${d.type==='lock'?(on?'zu':'offen'):(on?'an':'aus')}</span>${sw(on,'dev',id,d.name)}</div>`}).join('')}</section>`}},
+return`<div class="hello"><h2>${g}${who()?', '+esc(who()):''}!</h2><div class="mut">${esc(new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))}</div></div>`+
+layout().order.filter(id=>!layout().hidden.includes(id)).map(id=>{const w=WIDGETS.find(x=>x.id===id);return w?w.r():''}).join('')+`<button class="btn w" data-a="dash">${ic('sliders')}Übersicht anpassen</button>`}},
 {id:'einkauf',title:'Einkauf',icon:'cart',add:'item',render(){
 if(!S.lists.some(l=>l.id===S.cur))S.cur=S.lists[0]?.id;
 const its=S.items.filter(i=>i.list===S.cur),op=its.filter(i=>!i.done),dn=its.filter(i=>i.done);
@@ -105,6 +100,28 @@ if(d.type==='heat')return`<div class="it"><span class="row grow">${ic('therm')}<
 if(d.type==='blind')return`<div class="it" style="flex-wrap:wrap"><span class="row grow">${ic('blind')}<b>${n}</b></span><span class="mut"><span class="rv">${d.pos}</span> % offen</span><input type="range" min="0" max="100" step="5" value="${d.pos}" data-r="pos" data-id="${d.id}" aria-label="${n} Position" style="flex-basis:100%"></div>`;
 return`<div class="it"><span class="row grow">${ic('lock')}<span><b>${n}</b><div class="mut">${d.locked?'Verriegelt':'Entriegelt'}</div></span></span><button class="btn ${d.locked?'':'a'}" data-a="dev" data-id="${d.id}">${d.locked?'Entriegeln':'Verriegeln'}</button></div>`};
 return(((window.HOME_CONFIG||{}).mode||'mock')==='mock'?`<div class="ban">${ic('info')}<span>Demo – noch nicht mit der echten Steuerung verbunden</span></div>`:'')+rooms.map(r=>`<div class="day">${esc(r)}</div><section class="card">${S.devices.filter(d=>d.room===r).map(one).join('')}</section>`).join('')+`<div class="day">Aktivität</div><section class="card"><ul class="log">${S.log.map(l=>`<li><time>${esc(l.t)}</time><span>${esc(l.m)}${l.by?` <em class="mut">· ${esc(l.by)}</em>`:''}</span></li>`).join('')||'<li>Noch nichts</li>'}</ul></section>`}}];
+/* ---- Übersicht-Kacheln (ein-/ausblendbar, pro Gerät) ---- */
+const card=(t,link,lt,html)=>`<section class="card"><div class="hd"><h3>${t}</h3>${link?`<a href="#${link}">${lt}</a>`:''}</div>${html}</section>`;
+const co2c=v=>v<800?['gut','ok']:v<1200?['mittel','d']:['lüften!','bad'];
+const WIDGETS=[
+{id:'termine',t:'Nächste Termine',r:()=>{const e3=evs().slice(0,3);return card('Nächste Termine','termine','Alle',e3.length?e3.map(e=>`<div class="it"><div class="grow"><b>${esc(e.title)}</b><div class="mut">${dayLbl(e.date)}${e.time?', '+esc(e.time)+' Uhr':''}</div></div></div>`).join(''):empty('Keine anstehenden Termine'))}},
+{id:'zahlen',t:'Aufgaben & Einkauf',r:()=>{const tk=S.tasks.filter(t=>!isDone(t)).length,sh=S.items.filter(i=>!i.done).length;return`<div class="grid" style="margin-bottom:14px"><a class="stat" href="#aufgaben"><span class="mut">Offene Aufgaben</span><b>${tk}</b></a><a class="stat" href="#einkauf"><span class="mut">Einkauf offen</span><b>${sh}</b></a></div>`}},
+{id:'szenen',t:'Lichtszenen',r:()=>card('Lichtszenen','steuerung','Steuerung',SCN.length?`<div class="scn">${SCN.map(x=>`<button class="scb" data-a="scene" data-id="${esc(x.id)}">${ic(P[x.icon]?x.icon:'bulb')}<span>${esc(x.name)}</span></button>`).join('')}</div>`:empty('Keine Szenen'))},
+{id:'strom',t:'Stromverbrauch',r:()=>{const p=SENS&&SENS.power;if(!p)return card('Stromverbrauch','','',empty('Lade …'));const mx=Math.max(...p.hours,0.01);
+return card('Stromverbrauch','','',`<div class="grid"><div><span class="mut">Jetzt</span><b class="big">${nums(p.now)} W</b></div><div><span class="mut">Heute</span><b class="big">${nums(p.today.toFixed(1))} kWh</b></div></div><div class="bars" aria-label="Verbrauch pro Stunde">${p.hours.map((v,i)=>`<i style="height:${Math.max(2,v/mx*100)}%" title="${i} Uhr: ${nums(v)} kWh"${i===new Date().getHours()?' class="now"':''}></i>`).join('')}</div><div class="row mut" style="justify-content:space-between;font-size:12px"><span>0 Uhr</span><span>12</span><span>23</span></div>`)}},
+{id:'luft',t:'Luftqualität',r:()=>{const a=SENS&&SENS.air;if(!a)return card('Luftqualität','','',empty('Lade …'));
+return card('Luftqualität','','',a.map(x=>{const c=co2c(x.co2);return`<div class="it"><div class="grow"><b>${esc(x.room)}</b><div class="mut">${nums(x.temp.toFixed(1))} °C · ${x.hum} % Feuchte</div></div><span class="mut">${x.co2} ppm</span><span class="badge ${c[1]}">${c[0]}</span></div>`}).join(''))}},
+{id:'giessen',t:'Heute gießen',r:()=>{const pl=S.plants.filter(p=>left(p)<=0);return card('Heute gießen','pflanzen','Pflanzen',pl.length?pl.map(p=>`<div class="it"><div class="grow">${esc(p.name)} <span class="mut">· ${esc(p.room)}</span></div><span class="badge d">${left(p)<0?'überfällig':'heute'}</span></div>`).join(''):empty('Alle Pflanzen sind versorgt'))}},
+{id:'wartung',t:'Wartung',r:()=>{const mt=S.maint.filter(m=>left(m)<=0).sort((a,b)=>left(a)-left(b));return card('Wartung','wartung','Alle',mt.length?mt.map(m=>`<div class="it"><div class="grow">${esc(m.title)}</div><span class="badge d">${lbl(left(m)).replace('seit ','')}</span></div>`).join(''):empty('Nichts fällig'))}},
+{id:'schalter',t:'Schnellschalter',r:()=>card('Schnellschalter','steuerung','Steuerung',['l1','l2','d1'].map(id=>{const d=dev(id);if(!d)return'';const on=d.type==='lock'?d.locked:d.on;return`<div class="it"><span class="grow">${esc(d.name)} <span class="mut">· ${esc(d.room)}</span></span><span class="mut">${d.type==='lock'?(on?'zu':'offen'):(on?'an':'aus')}</span>${sw(on,'dev',id,d.name)}</div>`}).join(''))}
+];
+const LAYOUT='forestHome.layout';
+const layout=()=>{let l;try{l=JSON.parse(localStorage.getItem(LAYOUT))}catch(e){}l=l&&Array.isArray(l.order)?l:{order:[],hidden:[]};
+const ids=WIDGETS.map(w=>w.id);l.order=l.order.filter(i=>ids.includes(i));ids.forEach(i=>{if(!l.order.includes(i))l.order.push(i)});l.hidden=l.hidden||[];return l};
+const setLayout=l=>{try{localStorage.setItem(LAYOUT,JSON.stringify(l))}catch(e){}};
+const dashSheet=()=>{const l=layout();openSheet('Übersicht anpassen',`<p class="mut">Gilt nur für dieses Gerät – so kann z. B. das Home-Assistant-Tablet anders aussehen als dein Handy.</p>`+l.order.map((id,i)=>{const w=WIDGETS.find(x=>x.id===id);return`<div class="it"><span class="grow"><b>${w.t}</b></span><button class="ib" data-a="wmove" data-id="${id}" data-v="-1" aria-label="${w.t} nach oben"${i?'':' disabled'}>${ic('up')}</button><button class="ib" data-a="wmove" data-id="${id}" data-v="1" aria-label="${w.t} nach unten"${i<l.order.length-1?'':' disabled'}><span style="display:inline-flex;transform:rotate(180deg)">${ic('up')}</span></button>${sw(!l.hidden.includes(id),'wtog',id,w.t+' anzeigen')}</div>`}).join(''),1)};
+let SENS=null,SCN=[];
+const loadSens=()=>Promise.resolve().then(()=>homeApi.sensors&&homeApi.sensors()).then(r=>{if(r){SENS=r;if(cur==='uebersicht'&&$('#sh').hidden)render()}}).catch(()=>{});
 const TABS=['uebersicht','einkauf','termine','steuerung'],MORE=['wartung','pflanzen','aufgaben','wuensche'];
 const QUICK=[['item','Einkauf','cart'],['event','Termin','cal'],['task','Aufgabe','list'],['plant','Pflanze','leaf'],['maint','Wartung','wr'],['idea','Wunsch','idea']];
 const IST={neu:'Neu',geplant:'Geplant',fertig:'Fertig'},NAME='forestHome.name',VOTED='forestHome.voted';
@@ -173,6 +190,12 @@ donem(el){const m=S.maint.find(x=>x.id===el.dataset.id);m.last=today();m.lastBy=
 water(el){const p=S.plants.find(x=>x.id===el.dataset.id);p.last=today();p.lastBy=who();save();render()},
 task(el){const t=S.tasks.find(x=>x.id===el.dataset.id);t.done=isDone(t)?'':today();t.doneBy=t.done?who():'';save();render()},
 iam(el){try{localStorage.setItem(ME,el.dataset.id)}catch(e){}close();render();toast('Hallo '+who()+'!')},whoami(){pickWho()},
+dash(){dashSheet()},
+wtog(el){const l=layout(),id=el.dataset.id;l.hidden=l.hidden.includes(id)?l.hidden.filter(x=>x!==id):l.hidden.concat(id);setLayout(l);dashSheet();render()},
+wmove(el){const l=layout(),i=l.order.indexOf(el.dataset.id),j=i+ +el.dataset.v;if(j<0||j>=l.order.length)return;[l.order[i],l.order[j]]=[l.order[j],l.order[i]];setLayout(l);dashSheet();render()},
+async scene(el){let r;try{r=await homeApi.scene(el.dataset.id,S.devices)}catch(e){r={ok:false,msg:'Steuerung nicht erreichbar'}}
+if(!r||!r.ok){toast((r&&r.msg)||'Szene fehlgeschlagen');return}
+(r.patches||[]).forEach(x=>{const d=dev(x.id);if(d)Object.assign(d,x.patch)});S.log.unshift({t:hm(),m:r.msg,by:who()});S.log=S.log.slice(0,12);save();render();toast(r.msg+' aktiviert')},
 dev(el){act(el.dataset.id,'toggle');render()},
 temp(el){const d=dev(el.dataset.id);act(d.id,'temp',d.target+ +el.dataset.v);render()}};
 const theme=()=>{S.theme==='auto'?document.documentElement.removeAttribute('data-theme'):document.documentElement.dataset.theme=S.theme};
@@ -189,6 +212,8 @@ document.addEventListener('change',e=>{const r=e.target.closest('[data-r]');if(r
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sh').hidden)close()});
 window.addEventListener('hashchange',go);
 theme();go();
+Promise.resolve().then(()=>homeApi.scenes&&homeApi.scenes()).then(r=>{SCN=r||[];if(cur==='uebersicht')render()}).catch(()=>{});
+loadSens();setInterval(loadSens,30000);
 if(!me())setTimeout(()=>{if(!me()&&$('#sh').hidden)pickWho()},1200);
 /* Blatt per Wischen nach unten schliessen */
 {const pn=$('.pn');let y0=null,dy=0;
