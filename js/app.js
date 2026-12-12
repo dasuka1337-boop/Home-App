@@ -321,7 +321,7 @@ const shareHtml=()=>{const H=window.HomeSync;if(!H||!H.configured())return`<div 
 return`<div class="day">Gemeinsam nutzen</div><p class="mut">Status: <span id="syncst">${esc(H.status())}</span>. Wer den Einladungslink öffnet, sieht dieselben Listen, Termine und Aufgaben.</p><button class="btn p w" data-a="invite">Einladungslink teilen</button>`};
 /* ---- Erinnerungen (Push) ---- */
 const pushHtml=()=>{const P=window.HomePush;if(!P)return'';const b=P.blocker(),on=P.enabled();
-return`<div class="day">Erinnerungen</div><div class="it"><span class="grow"><b>Push-Erinnerungen</b><div class="mut">Termine, Gießen, Wartung und „Du bist dran“ – auch wenn die App zu ist</div></span>${b&&!on?'':sw(on,'pushtoggle','push','Push-Erinnerungen')}</div>${b&&!on?`<p class="mut">${esc(b)}</p>`:''}${window.HomeSync&&HomeSync.code()?`<button class="btn w ghost" data-a="pushcode" style="margin-top:6px">Haushalts-Code kopieren (für Einrichtung)</button>`:''}`};
+return`<div class="day">Erinnerungen</div><div class="it"><span class="grow"><b>Push-Erinnerungen</b><div class="mut">Termine, Gießen, Wartung und „Du bist dran“ – auch wenn die App zu ist. Kommt automatisch in deiner Ortszeit, auch auf Reisen</div></span>${b&&!on?'':sw(on,'pushtoggle','push','Push-Erinnerungen')}</div>${b&&!on?`<p class="mut">${esc(b)}</p>`:''}${window.HomeSync&&HomeSync.code()?`<button class="btn w ghost" data-a="pushcode" style="margin-top:6px">Haushalts-Code kopieren (für Einrichtung)</button>`:''}`};
 /* ---- Aktionen ---- */
 const A={
 add(){const m=modules.find(x=>x.id===cur);if(m.add==='quick')openSheet('Hinzufügen',QUICK.map(q=>`<button class="ml" data-a="qa" data-id="${q[0]}">${ic(q[2])}${q[1]}</button>`).join(''));else if(m.add)form(m.add)},
@@ -384,6 +384,7 @@ document.addEventListener('change',e=>{const r=e.target.closest('[data-r]');if(r
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sh').hidden)close()});
 window.addEventListener('hashchange',go);
 theme();go();
+if(window.HomePush)HomePush.getMember=()=>me();
 Promise.resolve().then(()=>homeApi.scenes&&homeApi.scenes()).then(r=>{SCN=r||[];if(cur==='uebersicht')render()}).catch(()=>{});
 loadSens();setInterval(loadSens,30000);
 if(!me())setTimeout(()=>{if(!me()&&$('#sh').hidden)pickWho()},1200);
