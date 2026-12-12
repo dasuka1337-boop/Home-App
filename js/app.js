@@ -13,7 +13,7 @@ const hm=()=>new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-dig
 /* ---- Icons ---- */
 const P={home:'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',cart:'M3 4h2l2.4 11h10.2L20 7H6M9 20h.01M17 20h.01',cal:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
 rc:'M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6',more:'M5 12h.01M12 12h.01M19 12h.01',wr:'M14 7a4 4 0 105 5l-9 9a2 2 0 01-3-3l9-9',
-leaf:'M5 19c0-8 5-14 15-14 0 10-6 15-14 15M5 19l8-8',list:'M4 6l2 2 3-3M12 7h8M4 14l2 2 3-3M12 15h8',plus:'M12 5v14M5 12h14',minus:'M5 12h14',
+leaf:'M5 19c0-8 5-14 15-14 0 10-6 15-14 15M5 19l8-8',list:'M4 6l2 2 3-3M12 7h8M4 14l2 2 3-3M12 15h8',idea:'M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3',up:'M12 19V5M5 12l7-7 7 7',plus:'M12 5v14M5 12h14',minus:'M5 12h14',
 trash:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',bulb:'M9 18h6M10 21h4M12 3a6 6 0 00-4 10c1 1 1 2 1 3h6c0-1 0-2 1-3a6 6 0 00-4-10z',
 lock:'M6 11h12v9H6zM8 11V8a4 4 0 018 0v3',blind:'M4 4h16M6 8h12M6 12h12M6 16h12M12 16v4',therm:'M10 14V5a2 2 0 014 0v9a4 4 0 11-4 0z',
 chk:'M4 12l5 5L20 6',drop:'M12 3s6 7 6 11a6 6 0 01-12 0c0-4 6-11 6-11z',info:'M12 8h.01M11 12h1v5h1M3 12a9 9 0 1018 0 9 9 0 10-18 0'};
@@ -26,6 +26,7 @@ items:[['l1','Milch','2 l'],['l1','Eier','10'],['l1','Vollkornbrot','1'],['l1','
 events:[[0,'17:00','Paket beim Nachbarn abholen',''],[1,'09:30','Handwerker: Wasserhahn Küche','Schlüssel bereitlegen'],[3,'14:15','Zahnarzt','Kontrolle'],[6,'','Geburtstag Oma','Kuchen mitbringen'],[9,'10:00','Zählerablesung Vermieter','']].map(x=>({id:uid(),date:a(x[0]),time:x[1],title:x[2],note:x[3]})),
 maint:[['Heizung entlüften',180,-190],['Rauchmelder testen',30,-12],['Filter Dunstabzug reinigen',90,-80],['Entkalken Kaffeemaschine',60,-61],['Siphon Waschbecken reinigen',120,-30]].map(x=>({id:uid(),title:x[0],days:x[1],last:a(x[2])})),
 plants:[['Monstera','Wohnzimmer',7,-7],['Ficus','Wohnzimmer',10,-4],['Küchenkräuter','Küche',3,-4],['Bogenhanf','Schlafzimmer',14,-5],['Orchidee','Bad',7,-2]].map(x=>({id:uid(),name:x[0],room:x[1],days:x[2],last:a(x[3])})),
+ideas:[],
 tasks:[['Geschirrspüler ausräumen','d',''],['Bett lüften','d',t],['Müll rausbringen','w',''],['Staubsaugen','w',a(-8)],['Bad putzen','w',a(-9)],['Glühbirne im Flur wechseln','o','']].map(x=>({id:uid(),title:x[0],freq:x[1],done:x[2]})),
 devices:[{id:'l1',type:'light',room:'Wohnzimmer',name:'Stehlampe',on:true,val:70},{id:'l2',type:'light',room:'Küche',name:'Deckenlicht',on:false,val:100},{id:'l3',type:'light',room:'Schlafzimmer',name:'Nachttischlampe',on:false,val:40},
 {id:'h1',type:'heat',room:'Wohnzimmer',name:'Thermostat',cur:20.5,target:21},{id:'h2',type:'heat',room:'Schlafzimmer',name:'Thermostat',cur:18.2,target:18},
@@ -88,6 +89,11 @@ return[...S.maint].sort((a,b)=>left(a)-left(b)).map(m=>{const n=left(m),d=n<=0;r
 return[...S.plants].sort((a,b)=>left(a)-left(b)).map(p=>{const n=left(p),d=n<=0;return`<section class="card ${d?'due':''}"><div class="row"><div class="grow"><h3>${esc(p.name)}</h3><div class="mut">${esc(p.room)}</div></div>${delb('delp',p.id,p.name)}</div>
 <span class="badge ${d?'d':''}">${n<0?`seit ${-n} ${-n==1?'Tag':'Tagen'} durstig`:n===0?'heute gießen':`gießen in ${n} ${n==1?'Tag':'Tagen'}`}</span><div class="bar ${d?'d':''}"><i style="width:${pct(p)}%"></i></div>
 <div class="row"><span class="mut grow">alle ${p.days} Tage · zuletzt ${fmt(p.last)}</span><button class="btn ${d?'a':'p'}" data-a="water" data-id="${p.id}">${ic('drop')}Gegossen</button></div></section>`}).join('')||`<section class="card">${empty('Keine Pflanzen')}</section>`}},
+{id:'wuensche',title:'Wünsche',icon:'idea',add:'idea',render(){const L=S.ideas||[];
+const one=w=>{const v=voted().includes(w.id);return`<div class="it idea"><button class="vote" aria-pressed="${v}" data-a="vote" data-id="${w.id}" aria-label="Dafür stimmen"><span>${ic('up')}</span><b>${w.votes||0}</b></button><div class="grow"><b>${esc(w.title)}</b>${w.note?`<div class="mut pre">${esc(w.note)}</div>`:''}<div class="mut">${w.by?esc(w.by)+' · ':''}${fmtD(w.created)}</div><button class="badge ${w.status==='geplant'?'d':''}" data-a="istat" data-id="${w.id}" aria-label="Status ändern">${IST[w.status]||IST.neu}</button></div>${delb('delidea',w.id,w.title)}</div>`};
+return`<div class="ban">${ic('idea')}<span>Was soll die App noch können? Wünsche eintragen, abstimmen, und Claude baut sie ein.</span></div>`+
+(['neu','geplant','fertig'].map(st=>{const l=L.filter(w=>(w.status||'neu')===st).sort((a,b)=>(b.votes||0)-(a.votes||0));return l.length?`<div class="day">${IST[st]}</div><section class="card">${l.map(one).join('')}</section>`:''}).join('')||`<section class="card">${empty('Noch keine Wünsche – tippe auf +')}</section>`)
++(L.some(w=>w.status!=='fertig')?`<button class="btn w" data-a="ideacopy" style="margin-top:12px">Offene Wünsche kopieren</button>`:'')}},
 {id:'aufgaben',title:'Aufgaben',icon:'list',add:'task',render(){
 return['d','w','o'].map(f=>{const l=S.tasks.filter(t=>t.freq===f);return l.length?`<div class="day">${FQ[f]}</div><section class="card">${l.map(t=>`<div class="it ${isDone(t)?'done':''}">${chk(isDone(t),'task',t.id,t.title)}<div class="grow">${esc(t.title)}</div>${delb('delt',t.id,t.title)}</div>`).join('')}</section>`:''}).join('')||`<section class="card">${empty('Keine Aufgaben')}</section>`}},
 {id:'steuerung',title:'Steuerung',icon:'rc',render(){
@@ -98,7 +104,10 @@ if(d.type==='heat')return`<div class="it"><span class="row grow">${ic('therm')}<
 if(d.type==='blind')return`<div class="it" style="flex-wrap:wrap"><span class="row grow">${ic('blind')}<b>${n}</b></span><span class="mut"><span class="rv">${d.pos}</span> % offen</span><input type="range" min="0" max="100" step="5" value="${d.pos}" data-r="pos" data-id="${d.id}" aria-label="${n} Position" style="flex-basis:100%"></div>`;
 return`<div class="it"><span class="row grow">${ic('lock')}<span><b>${n}</b><div class="mut">${d.locked?'Verriegelt':'Entriegelt'}</div></span></span><button class="btn ${d.locked?'':'a'}" data-a="dev" data-id="${d.id}">${d.locked?'Entriegeln':'Verriegeln'}</button></div>`};
 return(((window.HOME_CONFIG||{}).mode||'mock')==='mock'?`<div class="ban">${ic('info')}<span>Demo – noch nicht mit der echten Steuerung verbunden</span></div>`:'')+rooms.map(r=>`<div class="day">${esc(r)}</div><section class="card">${S.devices.filter(d=>d.room===r).map(one).join('')}</section>`).join('')+`<div class="day">Aktivität</div><section class="card"><ul class="log">${S.log.map(l=>`<li><time>${esc(l.t)}</time><span>${esc(l.m)}</span></li>`).join('')||'<li>Noch nichts</li>'}</ul></section>`}}];
-const TABS=['uebersicht','einkauf','termine','steuerung'],MORE=['wartung','pflanzen','aufgaben'];
+const TABS=['uebersicht','einkauf','termine','steuerung'],MORE=['wartung','pflanzen','aufgaben','wuensche'];
+const IST={neu:'Neu',geplant:'Geplant',fertig:'Fertig'},NAME='forestHome.name',VOTED='forestHome.voted';
+const voted=()=>{try{return JSON.parse(localStorage.getItem(VOTED))||[]}catch(e){return[]}};
+const fmtD=d=>d?new Date(d+'T12:00').toLocaleDateString('de-DE',{day:'numeric',month:'short'}):'';
 /* ---- Formulare ---- */
 const F={
 item:{t:'Artikel hinzufügen',f:[['text','Artikel','text','',1],['qty','Menge (optional)','text','']],ok:d=>S.items.push({id:uid(),list:S.cur,text:d.text.trim(),qty:d.qty.trim(),done:false})},
@@ -106,8 +115,9 @@ list:{t:'Neue Liste',f:[['name','Name','text','',1]],ok:d=>{const l={id:uid(),na
 event:{t:'Termin hinzufügen',f:[['title','Titel','text','',1],['date','Datum','date',today(),1],['time','Uhrzeit (optional)','time',''],['note','Notiz (optional)','text','']],ok:d=>S.events.push({id:uid(),title:d.title.trim(),date:d.date,time:d.time,note:d.note.trim()})},
 maint:{t:'Wartung hinzufügen',f:[['title','Bezeichnung','text','',1],['days','Intervall in Tagen','number','90',1,'min="1" max="3650" inputmode="numeric"'],['last','Zuletzt erledigt','date',today(),1]],ok:d=>S.maint.push({id:uid(),title:d.title.trim(),days:Math.max(1,+d.days||1),last:d.last})},
 plant:{t:'Pflanze hinzufügen',f:[['name','Name','text','',1],['room','Raum','text','',1],['days','Gießen alle (Tage)','number','7',1,'min="1" max="365" inputmode="numeric"'],['last','Zuletzt gegossen','date',today(),1]],ok:d=>S.plants.push({id:uid(),name:d.name.trim(),room:d.room.trim(),days:Math.max(1,+d.days||1),last:d.last})},
+idea:{t:'Funktion wünschen',f:[['title','Was soll die App können?','text','',1],['note','Details (optional)','textarea',''],['by','Dein Name','text',()=>{try{return localStorage.getItem(NAME)||''}catch(e){return''}}]],ok:d=>{try{localStorage.setItem(NAME,d.by.trim())}catch(e){}(S.ideas=S.ideas||[]).push({id:uid(),title:d.title.trim(),note:(d.note||'').trim(),by:d.by.trim(),status:'neu',votes:0,created:today()})}},
 task:{t:'Aufgabe hinzufügen',f:[['title','Aufgabe','text','',1],['freq','Wiederholung','select','w',0,[['d','täglich'],['w','wöchentlich'],['o','einmalig']]]],ok:d=>S.tasks.push({id:uid(),title:d.title.trim(),freq:d.freq,done:''})}};
-const field=f=>`<label class="fld">${f[1]}${f[2]==='select'?`<select name="${f[0]}">${f[5].map(o=>`<option value="${o[0]}"${o[0]===f[3]?' selected':''}>${o[1]}</option>`).join('')}</select>`:`<input name="${f[0]}" type="${f[2]}" value="${esc(f[3])}"${f[4]?' required':''} ${f[5]||''} autocomplete="off" maxlength="80">`}</label>`;
+const field=f=>{const v=typeof f[3]==='function'?f[3]():f[3];return f[2]==='textarea'?`<label class="fld">${f[1]}<textarea name="${f[0]}" rows="4" maxlength="600">${esc(v)}</textarea></label>`:`<label class="fld">${f[1]}${f[2]==='select'?`<select name="${f[0]}">${f[5].map(o=>`<option value="${o[0]}"${o[0]===f[3]?' selected':''}>${o[1]}</option>`).join('')}</select>`:`<input name="${f[0]}" type="${f[2]}" value="${esc(v)}"${f[4]?' required':''} ${f[5]||''} autocomplete="off" maxlength="80">`}</label>`};
 const openSheet=(title,html)=>{$('#st').textContent=title;$('#sb').innerHTML=html;$('#sh').hidden=false;const i=$('#sb input,#sb select,#sb a');if(i)setTimeout(()=>i.focus(),50)};
 const close=()=>{$('#sh').hidden=true;$('#sb').innerHTML=''};
 const form=k=>openSheet(F[k].t,`<form data-form="${k}">${F[k].f.map(field).join('')}<button class="btn p w" type="submit">Hinzufügen</button></form>`);
@@ -142,6 +152,11 @@ clear(){del(()=>S.items=S.items.filter(i=>i.list!==S.cur||!i.done),'Erledigte ge
 delev(el){del(()=>S.events=S.events.filter(i=>i.id!==el.dataset.id))},
 delm(el){del(()=>S.maint=S.maint.filter(i=>i.id!==el.dataset.id))},
 delp(el){del(()=>S.plants=S.plants.filter(i=>i.id!==el.dataset.id))},
+vote(el){const w=S.ideas.find(x=>x.id===el.dataset.id);if(!w)return;let v=voted();if(v.includes(w.id)){v=v.filter(x=>x!==w.id);w.votes=Math.max(0,(w.votes||0)-1)}else{v.push(w.id);w.votes=(w.votes||0)+1}try{localStorage.setItem(VOTED,JSON.stringify(v))}catch(e){}save();render()},
+istat(el){const w=S.ideas.find(x=>x.id===el.dataset.id);const o=['neu','geplant','fertig'];w.status=o[(o.indexOf(w.status||'neu')+1)%3];save();render()},
+delidea(el){del(()=>S.ideas=S.ideas.filter(i=>i.id!==el.dataset.id))},
+ideacopy(){const t='Wünsche für die Wohnungs-App:\n'+S.ideas.filter(w=>w.status!=='fertig').sort((a,b)=>(b.votes||0)-(a.votes||0)).map(w=>`- ${w.title}${w.note?' ('+w.note.replace(/\s+/g,' ')+')':''} [${w.votes||0} Stimmen${w.by?', von '+w.by:''}]`).join('\n');
+const ok=()=>toast('Kopiert – einfach Claude schicken');if(navigator.clipboard)navigator.clipboard.writeText(t).then(ok,()=>prompt('Kopieren:',t));else prompt('Kopieren:',t)},
 delt(el){del(()=>S.tasks=S.tasks.filter(i=>i.id!==el.dataset.id))},
 donem(el){S.maint.find(x=>x.id===el.dataset.id).last=today();save();render()},
 water(el){S.plants.find(x=>x.id===el.dataset.id).last=today();save();render()},
