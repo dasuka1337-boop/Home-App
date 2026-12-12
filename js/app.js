@@ -62,7 +62,7 @@ const delb=(a,id,l)=>`<button class="ib" data-a="${a}" data-id="${id}" aria-labe
 const evs=()=>S.events.filter(e=>e.date>=today()).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
 const evRow=e=>`<div class="it"><div class="grow"><b>${esc(e.title)}</b><div class="mut">${e.time?esc(e.time)+' Uhr':'ganztägig'}${e.note?' · '+esc(e.note):''}</div></div></div>`;
 const modules=[
-{id:'uebersicht',title:'Übersicht',icon:'home',render(){
+{id:'uebersicht',title:'Übersicht',icon:'home',add:'quick',render(){
 const h=new Date().getHours(),g=h<11?'Guten Morgen':h<18?'Guten Tag':'Guten Abend';
 const pl=S.plants.filter(p=>left(p)<=0),mt=S.maint.filter(m=>left(m)<=0).sort((a,b)=>left(a)-left(b)),tk=S.tasks.filter(t=>!isDone(t)).length,sh=S.items.filter(i=>!i.done).length,e3=evs().slice(0,3);
 return`<div class="hello"><h2>${g}!</h2><div class="mut">${esc(new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))}</div></div>
@@ -105,6 +105,7 @@ if(d.type==='blind')return`<div class="it" style="flex-wrap:wrap"><span class="r
 return`<div class="it"><span class="row grow">${ic('lock')}<span><b>${n}</b><div class="mut">${d.locked?'Verriegelt':'Entriegelt'}</div></span></span><button class="btn ${d.locked?'':'a'}" data-a="dev" data-id="${d.id}">${d.locked?'Entriegeln':'Verriegeln'}</button></div>`};
 return(((window.HOME_CONFIG||{}).mode||'mock')==='mock'?`<div class="ban">${ic('info')}<span>Demo – noch nicht mit der echten Steuerung verbunden</span></div>`:'')+rooms.map(r=>`<div class="day">${esc(r)}</div><section class="card">${S.devices.filter(d=>d.room===r).map(one).join('')}</section>`).join('')+`<div class="day">Aktivität</div><section class="card"><ul class="log">${S.log.map(l=>`<li><time>${esc(l.t)}</time><span>${esc(l.m)}</span></li>`).join('')||'<li>Noch nichts</li>'}</ul></section>`}}];
 const TABS=['uebersicht','einkauf','termine','steuerung'],MORE=['wartung','pflanzen','aufgaben','wuensche'];
+const QUICK=[['item','Einkauf','cart'],['event','Termin','cal'],['task','Aufgabe','list'],['plant','Pflanze','leaf'],['maint','Wartung','wr'],['idea','Wunsch','idea']];
 const IST={neu:'Neu',geplant:'Geplant',fertig:'Fertig'},NAME='forestHome.name',VOTED='forestHome.voted';
 const voted=()=>{try{return JSON.parse(localStorage.getItem(VOTED))||[]}catch(e){return[]}};
 const fmtD=d=>d?new Date(d+'T12:00').toLocaleDateString('de-DE',{day:'numeric',month:'short'}):'';
@@ -138,7 +139,8 @@ const shareHtml=()=>{const H=window.HomeSync;if(!H||!H.configured())return`<div 
 return`<div class="day">Gemeinsam nutzen</div><p class="mut">Status: ${esc(H.status())}. Wer den Einladungslink öffnet, sieht dieselben Listen, Termine und Aufgaben.</p><button class="btn p w" data-a="invite">Einladungslink teilen</button>`};
 /* ---- Aktionen ---- */
 const A={
-add(){const m=modules.find(x=>x.id===cur);if(m.add)form(m.add)},close,undo(){toast.u&&toast.u();$('#tw').innerHTML=''},
+add(){const m=modules.find(x=>x.id===cur);if(m.add==='quick')openSheet('Hinzufügen',QUICK.map(q=>`<button class="ml" data-a="qa" data-id="${q[0]}">${ic(q[2])}${q[1]}</button>`).join(''));else if(m.add)form(m.add)},
+qa(el){form(el.dataset.id)},close,undo(){toast.u&&toast.u();$('#tw').innerHTML=''},
 more(){openSheet('Mehr',MORE.map(id=>{const x=modules.find(y=>y.id===id);return`<a class="ml" href="#${id}">${ic(x.icon)}${x.title}</a>`}).join('')+`${shareHtml()}<div class="day">Darstellung</div><div class="row">${[['auto','Auto'],['light','Hell'],['dark','Dunkel']].map(t=>`<button class="chip grow" aria-pressed="${S.theme===t[0]}" data-a="theme" data-id="${t[0]}">${t[1]}</button>`).join('')}</div>`)},
 theme(el){S.theme=el.dataset.id;theme();save();A.more()},
 invite(){const l=HomeSync.inviteLink();const ok=()=>toast('Einladungslink kopiert');
@@ -177,5 +179,11 @@ document.addEventListener('change',e=>{const r=e.target.closest('[data-r]');if(r
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sh').hidden)close()});
 window.addEventListener('hashchange',go);
 theme();go();
+/* Blatt per Wischen nach unten schliessen */
+{const pn=$('.pn');let y0=null,dy=0;
+pn.addEventListener('touchstart',e=>{if(pn.scrollTop>0&&!e.target.closest('.grab,h2'))return;y0=e.touches[0].clientY;dy=0;pn.style.transition='none'},{passive:true});
+pn.addEventListener('touchmove',e=>{if(y0===null)return;dy=e.touches[0].clientY-y0;if(dy>0){pn.style.transform=`translateY(${dy}px)`;if(e.cancelable)e.preventDefault()}else{y0=null;pn.style.transform=''}},{passive:false});
+pn.addEventListener('touchend',()=>{if(y0===null)return;y0=null;pn.style.transition='transform .2s ease-out';
+if(dy>90){pn.style.transform='translateY(100%)';setTimeout(()=>{close();pn.style.transform='';pn.style.transition=''},200)}else pn.style.transform=''})}
 if(window.HomeSync)HomeSync.start(d=>{const keep={cur:S.cur,theme:S.theme};S=Object.assign(seed(),d,keep);if(!S.lists.some(l=>l.id===S.cur)&&S.lists[0])S.cur=S.lists[0].id;store();render()},()=>S);
 }
