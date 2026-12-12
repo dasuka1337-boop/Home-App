@@ -13,7 +13,7 @@ const hm=()=>new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-dig
 /* ---- Icons ---- */
 const P={home:'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',cart:'M3 4h2l2.4 11h10.2L20 7H6M9 20h.01M17 20h.01',cal:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
 rc:'M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6',more:'M5 12h.01M12 12h.01M19 12h.01',wr:'M14 7a4 4 0 105 5l-9 9a2 2 0 01-3-3l9-9',
-leaf:'M5 19c0-8 5-14 15-14 0 10-6 15-14 15M5 19l8-8',list:'M4 6l2 2 3-3M12 7h8M4 14l2 2 3-3M12 15h8',idea:'M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3',up:'M12 19V5M5 12l7-7 7 7',plus:'M12 5v14M5 12h14',minus:'M5 12h14',
+leaf:'M5 19c0-8 5-14 15-14 0 10-6 15-14 15M5 19l8-8',list:'M4 6l2 2 3-3M12 7h8M4 14l2 2 3-3M12 15h8',user:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21c0-4 4-6 8-6s8 2 8 6',idea:'M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3',up:'M12 19V5M5 12l7-7 7 7',plus:'M12 5v14M5 12h14',minus:'M5 12h14',
 trash:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',bulb:'M9 18h6M10 21h4M12 3a6 6 0 00-4 10c1 1 1 2 1 3h6c0-1 0-2 1-3a6 6 0 00-4-10z',
 lock:'M6 11h12v9H6zM8 11V8a4 4 0 018 0v3',blind:'M4 4h16M6 8h12M6 12h12M6 16h12M12 16v4',therm:'M10 14V5a2 2 0 014 0v9a4 4 0 11-4 0z',
 chk:'M4 12l5 5L20 6',drop:'M12 3s6 7 6 11a6 6 0 01-12 0c0-4 6-11 6-11z',info:'M12 8h.01M11 12h1v5h1M3 12a9 9 0 1018 0 9 9 0 10-18 0'};
@@ -27,6 +27,7 @@ events:[[0,'17:00','Paket beim Nachbarn abholen',''],[1,'09:30','Handwerker: Was
 maint:[['Heizung entlüften',180,-190],['Rauchmelder testen',30,-12],['Filter Dunstabzug reinigen',90,-80],['Entkalken Kaffeemaschine',60,-61],['Siphon Waschbecken reinigen',120,-30]].map(x=>({id:uid(),title:x[0],days:x[1],last:a(x[2])})),
 plants:[['Monstera','Wohnzimmer',7,-7],['Ficus','Wohnzimmer',10,-4],['Küchenkräuter','Küche',3,-4],['Bogenhanf','Schlafzimmer',14,-5],['Orchidee','Bad',7,-2]].map(x=>({id:uid(),name:x[0],room:x[1],days:x[2],last:a(x[3])})),
 ideas:[],
+members:[{id:'m1',name:'Philipp',role:'user'},{id:'m2',name:'Geraldine',role:'user'}],
 tasks:[['Geschirrspüler ausräumen','d',''],['Bett lüften','d',t],['Müll rausbringen','w',''],['Staubsaugen','w',a(-8)],['Bad putzen','w',a(-9)],['Glühbirne im Flur wechseln','o','']].map(x=>({id:uid(),title:x[0],freq:x[1],done:x[2]})),
 devices:[{id:'l1',type:'light',room:'Wohnzimmer',name:'Stehlampe',on:true,val:70},{id:'l2',type:'light',room:'Küche',name:'Deckenlicht',on:false,val:100},{id:'l3',type:'light',room:'Schlafzimmer',name:'Nachttischlampe',on:false,val:40},
 {id:'h1',type:'heat',room:'Wohnzimmer',name:'Thermostat',cur:20.5,target:21},{id:'h2',type:'heat',room:'Schlafzimmer',name:'Thermostat',cur:18.2,target:18},
@@ -44,7 +45,7 @@ const homeApi=createHomeApi(window.HOME_CONFIG||{});
 const act=async(id,a,v)=>{const d=S.devices.find(x=>x.id===id);if(!d)return;let r;
 try{r=await homeApi.send(d,a,v)}catch(e){r={ok:false,msg:'Steuerung nicht erreichbar'}}
 if(!r||!r.ok){toast((r&&r.msg)||'Aktion fehlgeschlagen');return}
-Object.assign(d,r.patch);S.log.unshift({t:hm(),m:r.msg});S.log=S.log.slice(0,12);save();render()};
+Object.assign(d,r.patch);S.log.unshift({t:hm(),m:r.msg,by:who()});S.log=S.log.slice(0,12);save();render()};
 /* ---- Helfer ---- */
 const left=o=>diff(today(),addD(o.last,o.days));
 const lbl=n=>n<0?`seit ${-n} ${-n==1?'Tag':'Tagen'} überfällig`:n===0?'heute fällig':`fällig in ${n} ${n==1?'Tag':'Tagen'}`;
@@ -60,7 +61,7 @@ const chk=(on,a,id,label)=>`<button class="chk" role="checkbox" aria-checked="${
 const delb=(a,id,l)=>`<button class="ib" data-a="${a}" data-id="${id}" aria-label="${esc(l)} löschen">${ic('trash')}</button>`;
 /* ---- Module ---- */
 const evs=()=>S.events.filter(e=>e.date>=today()).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
-const evRow=e=>`<div class="it"><div class="grow"><b>${esc(e.title)}</b><div class="mut">${e.time?esc(e.time)+' Uhr':'ganztägig'}${e.note?' · '+esc(e.note):''}</div></div></div>`;
+const evRow=e=>`<div class="it"><div class="grow"><b>${esc(e.title)}</b><div class="mut">${e.time?esc(e.time)+' Uhr':'ganztägig'}${e.note?' · '+esc(e.note):''}${e.by?' · '+esc(e.by):''}</div></div></div>`;
 const modules=[
 {id:'uebersicht',title:'Übersicht',icon:'home',add:'quick',render(){
 const h=new Date().getHours(),g=h<11?'Guten Morgen':h<18?'Guten Tag':'Guten Abend';
@@ -74,28 +75,28 @@ return`<div class="hello"><h2>${g}!</h2><div class="mut">${esc(new Date().toLoca
 {id:'einkauf',title:'Einkauf',icon:'cart',add:'item',render(){
 if(!S.lists.some(l=>l.id===S.cur))S.cur=S.lists[0]?.id;
 const its=S.items.filter(i=>i.list===S.cur),op=its.filter(i=>!i.done),dn=its.filter(i=>i.done);
-const row=i=>`<div class="it ${i.done?'done':''}">${chk(i.done,'tick',i.id,i.text)}<div class="grow">${esc(i.text)}</div>${i.qty?`<span class="mut">${esc(i.qty)}</span>`:''}${delb('delitem',i.id,i.text)}</div>`;
+const row=i=>`<div class="it ${i.done?'done':''}">${chk(i.done,'tick',i.id,i.text)}<div class="grow">${esc(i.text)}${i.done?von(i.doneBy,'abgehakt von '):von(i.by)}</div>${i.qty?`<span class="mut">${esc(i.qty)}</span>`:''}${delb('delitem',i.id,i.text)}</div>`;
 return`<div class="chips" role="group" aria-label="Listen">${S.lists.map(l=>`<button class="chip" aria-pressed="${l.id===S.cur}" data-a="list" data-id="${l.id}">${esc(l.name)} ${S.items.filter(i=>i.list===l.id&&!i.done).length}</button>`).join('')}<button class="chip" data-a="addlist">+ Liste</button></div>
 <section class="card">${its.length?op.map(row).join('')+(dn.length?`<div class="day">Erledigt</div>`+dn.map(row).join(''):''):empty('Diese Liste ist leer')}</section>
 <div class="row" style="flex-wrap:wrap">${dn.length?`<button class="btn grow" data-a="clear">Erledigte löschen</button>`:''}${S.lists.length>1?`<button class="btn grow" data-a="dellist">Liste löschen</button>`:''}</div>`}},
 {id:'termine',title:'Termine',icon:'cal',add:'event',render(){
 const l=evs(),days=[...new Set(l.map(e=>e.date))];
-return days.length?days.map(d=>`<div class="day">${esc(dayLbl(d))}</div><section class="card">${l.filter(e=>e.date===d).map(e=>`<div class="it"><div class="grow"><b>${esc(e.title)}</b><div class="mut">${e.time?esc(e.time)+' Uhr':'ganztägig'}${e.note?' · '+esc(e.note):''}</div></div>${delb('delev',e.id,e.title)}</div>`).join('')}</section>`).join(''):`<section class="card">${empty('Keine anstehenden Termine')}</section>`}},
+return days.length?days.map(d=>`<div class="day">${esc(dayLbl(d))}</div><section class="card">${l.filter(e=>e.date===d).map(e=>`<div class="it"><div class="grow"><b>${esc(e.title)}</b><div class="mut">${e.time?esc(e.time)+' Uhr':'ganztägig'}${e.note?' · '+esc(e.note):''}${e.by?' · '+esc(e.by):''}</div></div>${delb('delev',e.id,e.title)}</div>`).join('')}</section>`).join(''):`<section class="card">${empty('Keine anstehenden Termine')}</section>`}},
 {id:'wartung',title:'Wartung',icon:'wr',add:'maint',render(){
 return[...S.maint].sort((a,b)=>left(a)-left(b)).map(m=>{const n=left(m),d=n<=0;return`<section class="card ${d?'due':''}"><div class="row"><h3 class="grow">${esc(m.title)}</h3>${delb('delm',m.id,m.title)}</div>
 <span class="badge ${d?'d':''}">${lbl(n)}</span><div class="bar ${d?'d':''}" role="progressbar" aria-valuenow="${pct(m)}" aria-valuemin="0" aria-valuemax="100" aria-label="Intervall"><i style="width:${pct(m)}%"></i></div>
-<div class="row"><span class="mut grow">alle ${m.days} Tage · zuletzt ${fmt(m.last,{day:'numeric',month:'short',year:'numeric'})}</span><button class="btn ${d?'a':'p'}" data-a="donem" data-id="${m.id}">Erledigt</button></div></section>`}).join('')||`<section class="card">${empty('Keine Wartungspunkte')}</section>`}},
+<div class="row"><span class="mut grow">alle ${m.days} Tage · zuletzt ${fmt(m.last,{day:'numeric',month:'short',year:'numeric'})}${m.lastBy?' von '+esc(m.lastBy):''}</span><button class="btn ${d?'a':'p'}" data-a="donem" data-id="${m.id}">Erledigt</button></div></section>`}).join('')||`<section class="card">${empty('Keine Wartungspunkte')}</section>`}},
 {id:'pflanzen',title:'Pflanzen',icon:'leaf',add:'plant',render(){
 return[...S.plants].sort((a,b)=>left(a)-left(b)).map(p=>{const n=left(p),d=n<=0;return`<section class="card ${d?'due':''}"><div class="row"><div class="grow"><h3>${esc(p.name)}</h3><div class="mut">${esc(p.room)}</div></div>${delb('delp',p.id,p.name)}</div>
 <span class="badge ${d?'d':''}">${n<0?`seit ${-n} ${-n==1?'Tag':'Tagen'} durstig`:n===0?'heute gießen':`gießen in ${n} ${n==1?'Tag':'Tagen'}`}</span><div class="bar ${d?'d':''}"><i style="width:${pct(p)}%"></i></div>
-<div class="row"><span class="mut grow">alle ${p.days} Tage · zuletzt ${fmt(p.last)}</span><button class="btn ${d?'a':'p'}" data-a="water" data-id="${p.id}">${ic('drop')}Gegossen</button></div></section>`}).join('')||`<section class="card">${empty('Keine Pflanzen')}</section>`}},
+<div class="row"><span class="mut grow">alle ${p.days} Tage · zuletzt ${fmt(p.last)}${p.lastBy?' von '+esc(p.lastBy):''}</span><button class="btn ${d?'a':'p'}" data-a="water" data-id="${p.id}">${ic('drop')}Gegossen</button></div></section>`}).join('')||`<section class="card">${empty('Keine Pflanzen')}</section>`}},
 {id:'wuensche',title:'Wünsche',icon:'idea',add:'idea',render(){const L=S.ideas||[];
 const one=w=>{const v=voted().includes(w.id);return`<div class="it idea"><button class="vote" aria-pressed="${v}" data-a="vote" data-id="${w.id}" aria-label="Dafür stimmen"><span>${ic('up')}</span><b>${w.votes||0}</b></button><div class="grow"><b>${esc(w.title)}</b>${w.note?`<div class="mut pre">${esc(w.note)}</div>`:''}<div class="mut">${w.by?esc(w.by)+' · ':''}${fmtD(w.created)}</div><button class="badge ${w.status==='geplant'?'d':''}" data-a="istat" data-id="${w.id}" aria-label="Status ändern">${IST[w.status]||IST.neu}</button></div>${delb('delidea',w.id,w.title)}</div>`};
 return`<div class="ban">${ic('idea')}<span>Was soll die App noch können? Wünsche eintragen, abstimmen, und Claude baut sie ein.</span></div>`+
 (['neu','geplant','fertig'].map(st=>{const l=L.filter(w=>(w.status||'neu')===st).sort((a,b)=>(b.votes||0)-(a.votes||0));return l.length?`<div class="day">${IST[st]}</div><section class="card">${l.map(one).join('')}</section>`:''}).join('')||`<section class="card">${empty('Noch keine Wünsche – tippe auf +')}</section>`)
 +(L.some(w=>w.status!=='fertig')?`<button class="btn w" data-a="ideacopy" style="margin-top:12px">Offene Wünsche kopieren</button>`:'')}},
 {id:'aufgaben',title:'Aufgaben',icon:'list',add:'task',render(){
-return['d','w','o'].map(f=>{const l=S.tasks.filter(t=>t.freq===f);return l.length?`<div class="day">${FQ[f]}</div><section class="card">${l.map(t=>`<div class="it ${isDone(t)?'done':''}">${chk(isDone(t),'task',t.id,t.title)}<div class="grow">${esc(t.title)}</div>${delb('delt',t.id,t.title)}</div>`).join('')}</section>`:''}).join('')||`<section class="card">${empty('Keine Aufgaben')}</section>`}},
+return['d','w','o'].map(f=>{const l=S.tasks.filter(t=>t.freq===f);return l.length?`<div class="day">${FQ[f]}</div><section class="card">${l.map(t=>`<div class="it ${isDone(t)?'done':''}">${chk(isDone(t),'task',t.id,t.title)}<div class="grow">${esc(t.title)}${isDone(t)?von(t.doneBy,'erledigt von '):''}</div>${delb('delt',t.id,t.title)}</div>`).join('')}</section>`:''}).join('')||`<section class="card">${empty('Keine Aufgaben')}</section>`}},
 {id:'steuerung',title:'Steuerung',icon:'rc',render(){
 const rooms=[...new Set(S.devices.map(d=>d.room))];
 const one=d=>{const n=esc(d.name);
@@ -103,23 +104,31 @@ if(d.type==='light')return`<div class="it" style="flex-wrap:wrap"><span class="r
 if(d.type==='heat')return`<div class="it"><span class="row grow">${ic('therm')}<span><b>${n}</b><div class="mut">Aktuell ${nums(d.cur)} °C</div></span></span><span class="step"><button class="ib" data-a="temp" data-id="${d.id}" data-v="-0.5" aria-label="Kälter">${ic('minus')}</button><b>${nums(d.target.toFixed(1))}°</b><button class="ib" data-a="temp" data-id="${d.id}" data-v="0.5" aria-label="Wärmer">${ic('plus')}</button></span></div>`;
 if(d.type==='blind')return`<div class="it" style="flex-wrap:wrap"><span class="row grow">${ic('blind')}<b>${n}</b></span><span class="mut"><span class="rv">${d.pos}</span> % offen</span><input type="range" min="0" max="100" step="5" value="${d.pos}" data-r="pos" data-id="${d.id}" aria-label="${n} Position" style="flex-basis:100%"></div>`;
 return`<div class="it"><span class="row grow">${ic('lock')}<span><b>${n}</b><div class="mut">${d.locked?'Verriegelt':'Entriegelt'}</div></span></span><button class="btn ${d.locked?'':'a'}" data-a="dev" data-id="${d.id}">${d.locked?'Entriegeln':'Verriegeln'}</button></div>`};
-return(((window.HOME_CONFIG||{}).mode||'mock')==='mock'?`<div class="ban">${ic('info')}<span>Demo – noch nicht mit der echten Steuerung verbunden</span></div>`:'')+rooms.map(r=>`<div class="day">${esc(r)}</div><section class="card">${S.devices.filter(d=>d.room===r).map(one).join('')}</section>`).join('')+`<div class="day">Aktivität</div><section class="card"><ul class="log">${S.log.map(l=>`<li><time>${esc(l.t)}</time><span>${esc(l.m)}</span></li>`).join('')||'<li>Noch nichts</li>'}</ul></section>`}}];
+return(((window.HOME_CONFIG||{}).mode||'mock')==='mock'?`<div class="ban">${ic('info')}<span>Demo – noch nicht mit der echten Steuerung verbunden</span></div>`:'')+rooms.map(r=>`<div class="day">${esc(r)}</div><section class="card">${S.devices.filter(d=>d.room===r).map(one).join('')}</section>`).join('')+`<div class="day">Aktivität</div><section class="card"><ul class="log">${S.log.map(l=>`<li><time>${esc(l.t)}</time><span>${esc(l.m)}${l.by?` <em class="mut">· ${esc(l.by)}</em>`:''}</span></li>`).join('')||'<li>Noch nichts</li>'}</ul></section>`}}];
 const TABS=['uebersicht','einkauf','termine','steuerung'],MORE=['wartung','pflanzen','aufgaben','wuensche'];
 const QUICK=[['item','Einkauf','cart'],['event','Termin','cal'],['task','Aufgabe','list'],['plant','Pflanze','leaf'],['maint','Wartung','wr'],['idea','Wunsch','idea']];
 const IST={neu:'Neu',geplant:'Geplant',fertig:'Fertig'},NAME='forestHome.name',VOTED='forestHome.voted';
+/* ---- Personen & Rollen ---- */
+const ROLES={user:'Mitglied'};   /* weitere Rollen hier ergaenzen, z. B. admin, gast */
+const ME='forestHome.me';
+const me=()=>{let id;try{id=localStorage.getItem(ME)}catch(e){}return(S.members||[]).find(m=>m.id===id)||null};
+const who=()=>(me()||{}).name||'';
+const von=(n,pre='von ')=>n?`<div class="mut by">${pre}${esc(n)}</div>`:'';
+const pickWho=()=>openSheet('Wer bist du?',`<p class="mut">Damit alle sehen, wer was gemacht hat. Wird nur auf diesem Gerät gemerkt.</p>${(S.members||[]).map(m=>`<button class="ml" data-a="iam" data-id="${m.id}">${ic('user')}${esc(m.name)}<span class="mut" style="margin-left:auto">${ROLES[m.role]||m.role}</span></button>`).join('')}<div class="day">Jemand anderes</div><form data-form="member">${F.member.f.map(field).join('')}<button class="btn p w" type="submit">Hinzufügen</button></form>`,1);
 const voted=()=>{try{return JSON.parse(localStorage.getItem(VOTED))||[]}catch(e){return[]}};
 const fmtD=d=>d?new Date(d+'T12:00').toLocaleDateString('de-DE',{day:'numeric',month:'short'}):'';
 /* ---- Formulare ---- */
 const F={
-item:{t:'Artikel hinzufügen',f:[['text','Artikel','text','',1],['qty','Menge (optional)','text','']],ok:d=>S.items.push({id:uid(),list:S.cur,text:d.text.trim(),qty:d.qty.trim(),done:false})},
+item:{t:'Artikel hinzufügen',f:[['text','Artikel','text','',1],['qty','Menge (optional)','text','']],ok:d=>S.items.push({id:uid(),list:S.cur,text:d.text.trim(),qty:d.qty.trim(),done:false,by:who()})},
 list:{t:'Neue Liste',f:[['name','Name','text','',1]],ok:d=>{const l={id:uid(),name:d.name.trim()};S.lists.push(l);S.cur=l.id}},
-event:{t:'Termin hinzufügen',f:[['title','Titel','text','',1],['date','Datum','date',today(),1],['time','Uhrzeit (optional)','time',''],['note','Notiz (optional)','text','']],ok:d=>S.events.push({id:uid(),title:d.title.trim(),date:d.date,time:d.time,note:d.note.trim()})},
+event:{t:'Termin hinzufügen',f:[['title','Titel','text','',1],['date','Datum','date',today(),1],['time','Uhrzeit (optional)','time',''],['note','Notiz (optional)','text','']],ok:d=>S.events.push({id:uid(),title:d.title.trim(),date:d.date,time:d.time,note:d.note.trim(),by:who()})},
 maint:{t:'Wartung hinzufügen',f:[['title','Bezeichnung','text','',1],['days','Intervall in Tagen','number','90',1,'min="1" max="3650" inputmode="numeric"'],['last','Zuletzt erledigt','date',today(),1]],ok:d=>S.maint.push({id:uid(),title:d.title.trim(),days:Math.max(1,+d.days||1),last:d.last})},
 plant:{t:'Pflanze hinzufügen',f:[['name','Name','text','',1],['room','Raum','text','',1],['days','Gießen alle (Tage)','number','7',1,'min="1" max="365" inputmode="numeric"'],['last','Zuletzt gegossen','date',today(),1]],ok:d=>S.plants.push({id:uid(),name:d.name.trim(),room:d.room.trim(),days:Math.max(1,+d.days||1),last:d.last})},
-idea:{t:'Funktion wünschen',f:[['title','Was soll die App können?','text','',1],['note','Details (optional)','textarea',''],['by','Dein Name','text',()=>{try{return localStorage.getItem(NAME)||''}catch(e){return''}}]],ok:d=>{try{localStorage.setItem(NAME,d.by.trim())}catch(e){}(S.ideas=S.ideas||[]).push({id:uid(),title:d.title.trim(),note:(d.note||'').trim(),by:d.by.trim(),status:'neu',votes:0,created:today()})}},
-task:{t:'Aufgabe hinzufügen',f:[['title','Aufgabe','text','',1],['freq','Wiederholung','select','w',0,[['d','täglich'],['w','wöchentlich'],['o','einmalig']]]],ok:d=>S.tasks.push({id:uid(),title:d.title.trim(),freq:d.freq,done:''})}};
+idea:{t:'Funktion wünschen',f:[['title','Was soll die App können?','text','',1],['note','Details (optional)','textarea',''],['by','Dein Name','text',()=>{try{return who()||localStorage.getItem(NAME)||''}catch(e){return''}}]],ok:d=>{try{localStorage.setItem(NAME,d.by.trim())}catch(e){}(S.ideas=S.ideas||[]).push({id:uid(),title:d.title.trim(),note:(d.note||'').trim(),by:d.by.trim(),status:'neu',votes:0,created:today()})}},
+task:{t:'Aufgabe hinzufügen',f:[['title','Aufgabe','text','',1],['freq','Wiederholung','select','w',0,[['d','täglich'],['w','wöchentlich'],['o','einmalig']]]],ok:d=>S.tasks.push({id:uid(),title:d.title.trim(),freq:d.freq,done:'',by:who()})},
+member:{t:'Person hinzufügen',f:[['name','Name','text','',1]],ok:d=>{const m={id:uid(),name:d.name.trim(),role:'user'};(S.members=S.members||[]).push(m);try{localStorage.setItem(ME,m.id)}catch(e){}}}};
 const field=f=>{const v=typeof f[3]==='function'?f[3]():f[3];return f[2]==='textarea'?`<label class="fld">${f[1]}<textarea name="${f[0]}" rows="4" maxlength="600">${esc(v)}</textarea></label>`:`<label class="fld">${f[1]}${f[2]==='select'?`<select name="${f[0]}">${f[5].map(o=>`<option value="${o[0]}"${o[0]===f[3]?' selected':''}>${o[1]}</option>`).join('')}</select>`:`<input name="${f[0]}" type="${f[2]}" value="${esc(v)}"${f[4]?' required':''} ${f[5]||''} autocomplete="off" maxlength="80">`}</label>`};
-const openSheet=(title,html)=>{$('#st').textContent=title;$('#sb').innerHTML=html;$('#sh').hidden=false;const i=$('#sb input,#sb select,#sb a');if(i)setTimeout(()=>i.focus(),50)};
+const openSheet=(title,html,nf)=>{$('#st').textContent=title;$('#sb').innerHTML=html;$('#sh').hidden=false;const i=!nf&&$('#sb input,#sb select,#sb a');if(i)setTimeout(()=>i.focus(),50)};
 const close=()=>{$('#sh').hidden=true;$('#sb').innerHTML=''};
 const form=k=>openSheet(F[k].t,`<form data-form="${k}">${F[k].f.map(field).join('')}<button class="btn p w" type="submit">Hinzufügen</button></form>`);
 const toast=(m,undo)=>{$('#tw').innerHTML=`<div class="toast" role="status"><span>${esc(m)}</span>${undo?'<button data-a="undo">Rückgängig</button>':''}</div>`;toast.u=undo;clearTimeout(toast.t);toast.t=setTimeout(()=>{$('#tw').innerHTML=''},5000)};
@@ -141,14 +150,14 @@ return`<div class="day">Gemeinsam nutzen</div><p class="mut">Status: ${esc(H.sta
 const A={
 add(){const m=modules.find(x=>x.id===cur);if(m.add==='quick')openSheet('Hinzufügen',QUICK.map(q=>`<button class="ml" data-a="qa" data-id="${q[0]}">${ic(q[2])}${q[1]}</button>`).join(''));else if(m.add)form(m.add)},
 qa(el){form(el.dataset.id)},close,undo(){toast.u&&toast.u();$('#tw').innerHTML=''},
-more(){openSheet('Mehr',MORE.map(id=>{const x=modules.find(y=>y.id===id);return`<a class="ml" href="#${id}">${ic(x.icon)}${x.title}</a>`}).join('')+`${shareHtml()}<div class="day">Darstellung</div><div class="row">${[['auto','Auto'],['light','Hell'],['dark','Dunkel']].map(t=>`<button class="chip grow" aria-pressed="${S.theme===t[0]}" data-a="theme" data-id="${t[0]}">${t[1]}</button>`).join('')}</div>`)},
+more(){openSheet('Mehr',MORE.map(id=>{const x=modules.find(y=>y.id===id);return`<a class="ml" href="#${id}">${ic(x.icon)}${x.title}</a>`}).join('')+`<div class="day">Personen</div><p class="mut">Du bist <b>${esc(who()||'noch niemand')}</b>. Im Haushalt: ${(S.members||[]).map(m=>esc(m.name)+' ('+(ROLES[m.role]||m.role)+')').join(', ')}</p><button class="btn w" data-a="whoami">Person wechseln</button>${shareHtml()}<div class="day">Darstellung</div><div class="row">${[['auto','Auto'],['light','Hell'],['dark','Dunkel']].map(t=>`<button class="chip grow" aria-pressed="${S.theme===t[0]}" data-a="theme" data-id="${t[0]}">${t[1]}</button>`).join('')}</div>`)},
 theme(el){S.theme=el.dataset.id;theme();save();A.more()},
 invite(){const l=HomeSync.inviteLink();const ok=()=>toast('Einladungslink kopiert');
 if(navigator.share)navigator.share({title:'Forest Wohnung',text:'Unsere Wohnungs-App',url:l}).catch(()=>{});
 else if(navigator.clipboard)navigator.clipboard.writeText(l).then(ok,()=>prompt('Link kopieren:',l));else prompt('Link kopieren:',l)},
 list(el){S.cur=el.dataset.id;save();render()},addlist(){form('list')},
 dellist(){const l=S.lists.find(x=>x.id===S.cur);del(()=>{S.items=S.items.filter(i=>i.list!==l.id);S.lists=S.lists.filter(x=>x.id!==l.id);S.cur=S.lists[0].id},'Liste „'+l.name+'“ gelöscht')},
-tick(el){const i=S.items.find(x=>x.id===el.dataset.id);i.done=!i.done;save();render()},
+tick(el){const i=S.items.find(x=>x.id===el.dataset.id);i.done=!i.done;i.doneBy=i.done?who():'';save();render()},
 delitem(el){del(()=>S.items=S.items.filter(i=>i.id!==el.dataset.id))},
 clear(){del(()=>S.items=S.items.filter(i=>i.list!==S.cur||!i.done),'Erledigte gelöscht')},
 delev(el){del(()=>S.events=S.events.filter(i=>i.id!==el.dataset.id))},
@@ -160,9 +169,10 @@ delidea(el){del(()=>S.ideas=S.ideas.filter(i=>i.id!==el.dataset.id))},
 ideacopy(){const t='Wünsche für die Wohnungs-App:\n'+S.ideas.filter(w=>w.status!=='fertig').sort((a,b)=>(b.votes||0)-(a.votes||0)).map(w=>`- ${w.title}${w.note?' ('+w.note.replace(/\s+/g,' ')+')':''} [${w.votes||0} Stimmen${w.by?', von '+w.by:''}]`).join('\n');
 const ok=()=>toast('Kopiert – einfach Claude schicken');if(navigator.clipboard)navigator.clipboard.writeText(t).then(ok,()=>prompt('Kopieren:',t));else prompt('Kopieren:',t)},
 delt(el){del(()=>S.tasks=S.tasks.filter(i=>i.id!==el.dataset.id))},
-donem(el){S.maint.find(x=>x.id===el.dataset.id).last=today();save();render()},
-water(el){S.plants.find(x=>x.id===el.dataset.id).last=today();save();render()},
-task(el){const t=S.tasks.find(x=>x.id===el.dataset.id);t.done=isDone(t)?'':today();save();render()},
+donem(el){const m=S.maint.find(x=>x.id===el.dataset.id);m.last=today();m.lastBy=who();save();render()},
+water(el){const p=S.plants.find(x=>x.id===el.dataset.id);p.last=today();p.lastBy=who();save();render()},
+task(el){const t=S.tasks.find(x=>x.id===el.dataset.id);t.done=isDone(t)?'':today();t.doneBy=t.done?who():'';save();render()},
+iam(el){try{localStorage.setItem(ME,el.dataset.id)}catch(e){}close();render();toast('Hallo '+who()+'!')},whoami(){pickWho()},
 dev(el){act(el.dataset.id,'toggle');render()},
 temp(el){const d=dev(el.dataset.id);act(d.id,'temp',d.target+ +el.dataset.v);render()}};
 const theme=()=>{S.theme==='auto'?document.documentElement.removeAttribute('data-theme'):document.documentElement.dataset.theme=S.theme};
@@ -179,6 +189,7 @@ document.addEventListener('change',e=>{const r=e.target.closest('[data-r]');if(r
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sh').hidden)close()});
 window.addEventListener('hashchange',go);
 theme();go();
+if(!me())setTimeout(()=>{if(!me()&&$('#sh').hidden)pickWho()},1200);
 /* Blatt per Wischen nach unten schliessen */
 {const pn=$('.pn');let y0=null,dy=0;
 pn.addEventListener('touchstart',e=>{if(pn.scrollTop>0&&!e.target.closest('.grab,h2'))return;y0=e.touches[0].clientY;dy=0;pn.style.transition='none'},{passive:true});
