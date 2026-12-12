@@ -190,3 +190,18 @@ background:linear-gradient(150deg,#3a7050 0%,#2a5239 45%,#1f3d2b 100%);margin-bo
 .ing li:first-child{border-top:0}
 .rpick.sel{color:var(--ok)}
 .btn.ghost{background:none;border-color:transparent;color:var(--mut)}
+.steps{list-style:none;margin:0;padding:0;counter-reset:s}
+.steps li{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line);cursor:pointer;line-height:1.45;transition:opacity .2s}
+.steps li:first-child{border-top:0}
+.steps .sn{width:28px;height:28px;flex:none;border-radius:50%;background:var(--okbg);color:var(--ok);display:grid;place-items:center;font-weight:800;font-size:14px}
+.steps li.done{opacity:.45}
+.steps li.done span:last-child{text-decoration:line-through}
+.steps li.done .sn{background:var(--ok);color:#fff}
+.btn.auto{margin:0 0 12px;background:linear-gradient(135deg,#3a7050,#1f3d2b);color:#fff;border:0;box-shadow:0 8px 20px -10px #1f3d2b}
+.rt{font-size:11px;font-weight:800;padding:1px 6px;border-radius:999px}
+.rt.up{background:light-dark(#fde6ec,#3a1c26)}.rt.dn{background:var(--line)}
+.rate{display:flex;gap:8px;margin:4px 0 8px}
+.chip.on{background:light-dark(#fde6ec,#3a1c26);border-color:#e0708f;color:light-dark(#a3244a,#f5a3b8)}
+.chip.bad{background:var(--line);border-color:var(--mut)}
+.avr{gap:8px;min-height:40px}
+.dn.sm{width:34px;padding:3px 0;font-size:11px;border-radius:9px}
