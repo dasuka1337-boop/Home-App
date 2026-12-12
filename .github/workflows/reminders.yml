@@ -23,5 +23,5 @@ jobs:
           HOUSEHOLD_CODE: ${{ secrets.HOUSEHOLD_CODE }}
           VAPID_PUBLIC_KEY: BNyxYfM3iJQnMxawtFvN_hwm-ragxoaZC3QryCodYZDQygxYU7Wba6aW8gSAj73CVQ_N5gqVyHzNbsYns58adqk
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
-          TZ_NAME: America/Santo_Domingo   # Zeitzone der Wohnung
+          TZ_NAME: Europe/Zurich   # Zeitzone der Wohnung
           MORNING_HOUR: '7'

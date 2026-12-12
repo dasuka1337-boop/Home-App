@@ -7,7 +7,7 @@
 //   HOUSEHOLD_CODE     Haushalts-Code (Secret)
 //   VAPID_PUBLIC_KEY   öffentlicher Schlüssel (steht auch in js/config.js)
 //   VAPID_PRIVATE_KEY  privater Schlüssel (Secret)
-//   TZ_NAME            Zeitzone der Wohnung, z. B. America/Santo_Domingo
+//   TZ_NAME            Zeitzone der Wohnung, z. B. Europe/Zurich
 //   MORNING_HOUR       ab wann die Tageszusammenfassung kommt (Standard 7)
 //   DRY_RUN=1          nichts senden, nur ausgeben
 import webpush from 'web-push';
@@ -18,7 +18,7 @@ const missing = need.filter(k => !env[k]);
 if (missing.length) { console.log('Erinnerungen noch nicht eingerichtet, es fehlt: ' + missing.join(', ')); process.exit(0); }
 
 const BASE = env.FIREBASE_URL.replace(/\/$/, '') + '/homes/' + encodeURIComponent(env.HOUSEHOLD_CODE);
-const TZ = env.TZ_NAME || 'America/Santo_Domingo';
+const TZ = env.TZ_NAME || 'Europe/Zurich';
 const MORNING = +(env.MORNING_HOUR || 7);
 const DRY = env.DRY_RUN === '1';
 webpush.setVapidDetails('mailto:noreply@example.com', env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY);
