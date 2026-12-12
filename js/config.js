@@ -8,4 +8,4 @@ window.HOME_CONFIG = { mode: 'mock' };
 /* Gemeinsame Daten (Synchronisierung). Leer = nur lokal auf dem Gerät.
    firebaseUrl: Adresse der Firebase Realtime Database, z. B.
    'https://forest-wohnung-default-rtdb.europe-west1.firebasedatabase.app' */
-window.HOME_CONFIG.sync = { firebaseUrl: '' };
+window.HOME_CONFIG.sync = { firebaseUrl: 'https://home-app-6c578-default-rtdb.europe-west1.firebasedatabase.app' };
