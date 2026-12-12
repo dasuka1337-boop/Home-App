@@ -15,8 +15,8 @@ window.HomeSync = (function () {
   const META = '_meta';                          // alles andere (z. B. Protokoll) als Ganzes
   const CODE_KEY = 'forestHome.household';
   const LS = k => 'forestHome.sync.' + k;
-  let code = null, onChange = null, getState = null, timer = null, es = null, retry = null;
-  let status = 'aus', listeners = [], ready = false;
+  let code = null, onChange = null, getState = null, timer = null, es = null, retry = null, lastMsg = 0;
+  let status = 'aus', listeners = [], ready = false, synced = [];
   let shadow = {}, pending = {};                 // shadow: zuletzt bekannter Inhalt je Schlüssel, pending: noch nicht gesendet
 
   try {
@@ -129,23 +129,26 @@ window.HomeSync = (function () {
       shadow = {};
     }
     ready = true;
-    stamp(S); onChange(); flush();
+    stamp(S); onChange(); flush(); synced.forEach(f => f());
   }
 
   function listen() {
     if (es) es.close();
     setStatus('verbinde …');
-    es = new EventSource(base() + '/v2.json');
+    es = new EventSource(base() + '/v2.json'); lastMsg = Date.now();
+    es.addEventListener('keep-alive', () => { lastMsg = Date.now(); });
     let first = !ready;
     es.addEventListener('put', e => handle(e, 'put'));
     es.addEventListener('patch', e => handle(e, 'patch'));
     function handle(e, kind) {
+      lastMsg = Date.now();
       let m; try { m = JSON.parse(e.data); } catch (x) { return; }
       if (first && kind === 'put' && m.path === '/') { first = false; firstSync(m.data); return; }
       const S = getState(); let changed = false;
       pairs(m.path, m.data).forEach(([k, v]) => { if (applyOne(S, k, v)) changed = true; });
       persist();
       if (changed) onChange();
+      if (kind === 'put' && m.path === '/') synced.forEach(f => f());
       if (!nPending()) setStatus('verbunden'); else flush();
     }
     es.onopen = () => { if (ready) flush(); };
@@ -155,6 +158,8 @@ window.HomeSync = (function () {
   return {
     configured, code: () => code, status: () => status, baseUrl: () => (configured() && code ? base() : ''),
     onStatus(f) { listeners.push(f); },
+    /* nach jedem vollständigen Abgleich mit dem Netz (Start, Neuverbindung) */
+    onSynced(f) { synced.push(f); },
     /* nach jeder lokalen Änderung aufrufen */
     push(S) {
       if (!configured() || !code) return;
@@ -175,8 +180,17 @@ window.HomeSync = (function () {
       if (ready) stamp(getState());                               // Änderungen seit dem letzten Start vormerken
       listen();
       window.addEventListener('online', () => { listen(); });
-      document.addEventListener('visibilitychange', () => { if (!document.hidden && es && es.readyState === 2) listen(); });
+      /* Handys schlafen im Hintergrund ein und die Live-Verbindung stirbt oft still:
+         beim Zurückkehren und regelmässig prüfen, sonst neu verbinden (lädt alle Änderungen nach) */
+      const wake = force => { if (document.hidden || !navigator.onLine) return; if (force || !es || es.readyState === 2 || Date.now() - lastMsg > 70000) listen(); };
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(Date.now() - lastMsg > 15000); });
+      window.addEventListener('pageshow', e => { if (e.persisted) wake(true); });
+      window.addEventListener('focus', () => wake(false));
+      setInterval(() => wake(false), 30000);
     },
+    /* Diagnose & manuelles Nachladen (Einstellungen → Gemeinsam nutzen) */
+    info() { return { code: code ? code.slice(-4).toUpperCase() : '–', pending: nPending(), last: lastMsg ? Math.round((Date.now() - lastMsg) / 1000) : -1, live: !!es && es.readyState === 1 }; },
+    resync() { if (configured() && code) { flush(); listen(); } },
     inviteLink() { return code ? location.origin + location.pathname + '?haushalt=' + code : ''; }
   };
 })();

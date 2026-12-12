@@ -128,6 +128,7 @@ pref(el){const m=mem().find(x=>x.id===el.dataset.m);m.no=m.no||[];const t=el.dat
 eshop(){const n=addIngs(shopNeed(weekDays()));save();render();toast(n+' Zutaten auf „'+S.lists[0].name+'“')},
 rshop(el){const r=rec(el.dataset.id),open=S.items.filter(i=>!i.done).map(i=>i.text.toLowerCase());const n=addIngs((r.ing||[]).map(splitIng).filter(g=>!open.includes(g.n.toLowerCase())),r.name);save();close();render();toast(n?n+' Zutaten auf die Einkaufsliste':'Alles schon auf der Liste')},
 rtoday(el){const d=today(),w=mealOf(d,'all')||mem().every(m=>!mealOf(d,m.id))?'all':(me()||mem()[0]).id;setMeal(d,w,{r:el.dataset.id});save();close();ETAB='plan';EWEEK=0;render();toast('Für heute geplant')},
+resync(){HomeSync.resync();toast('Wird abgeglichen …');setTimeout(()=>{if(!$('#sh').hidden&&$('#syncst'))A.more()},1500)},
 rreg(el){RREG=el.dataset.id;render()},
 rate(el){const r=rec(el.dataset.id),id=me()&&me().id;if(!r||!id)return;const v=+el.dataset.v;r.rate=Object.assign({},r.rate);if(r.rate[id]===v)delete r.rate[id];else r.rate[id]=v;save();render();recSheet(r.id)},
 auto(){autoSheet()},
@@ -164,8 +165,10 @@ try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
 S=Object.assign(seed(),S&&typeof S==='object'?S:{});
 const migR=(add=true)=>{let ch=false;S.recipes=S.recipes||[];const del=S.recDel||[];
 RSEED.forEach(b=>{const x=S.recipes.find(r=>r.id===b.id);if(x){if(!x.by&&x.name===b.name){if(!x.steps||!x.steps.length){x.steps=b.steps.slice();ch=true}if(!x.region){x.region=b.region;ch=true}}}else if(add&&!del.includes(b.id)){S.recipes.push(JSON.parse(JSON.stringify(b)));ch=true}});return ch};
-migR();
-(S.members||[]).forEach(m=>{if(m.name==='Geraldine')m.name='Géraldine';if(!m.no)m.no=m.name==='Géraldine'?['rind','schwein','lamm']:[]});
+if(!(window.HomeSync&&HomeSync.configured()))migR();
+/* Personen-Anpassungen erst NACH dem Abgleich mit dem Netz – sonst überschreibt ein veraltetes Handy neuere Vorlieben */
+const migM=()=>{let ch=false;(S.members||[]).forEach(m=>{if(m.name==='Geraldine'){m.name='Géraldine';ch=true}if(!m.no){m.no=m.name==='Géraldine'?['rind','schwein','lamm']:[];ch=true}});return ch};
+if(!(window.HomeSync&&HomeSync.configured()))migM();
 const store=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
 const save=()=>{store();window.HomeSync&&HomeSync.push(S)};
 /* ---- Smart-Home-Adapter ---- */
@@ -327,7 +330,8 @@ if(last!==cur){scrollTo(0,0);last=cur}};
 const go=()=>{const prev=cur;cur=route();render();if(prev!==cur)window.scrollTo(0,0)};
 /* ---- Gemeinsam nutzen ---- */
 const shareHtml=()=>{const H=window.HomeSync;if(!H||!H.configured())return`<div class="day">Gemeinsam nutzen</div><p class="mut">Noch nicht eingerichtet – Daten bleiben auf diesem Gerät.</p>`;
-return`<div class="day">Gemeinsam nutzen</div><p class="mut">Status: <span id="syncst">${esc(H.status())}</span>. Wer den Einladungslink öffnet, sieht dieselben Listen, Termine und Aufgaben.</p><button class="btn p w" data-a="invite">Einladungslink teilen</button>`};
+return`<div class="day">Gemeinsam nutzen</div><p class="mut">Status: <span id="syncst">${esc(H.status())}</span>. Wer den Einladungslink öffnet, sieht dieselben Listen, Termine und Aufgaben.</p><button class="btn p w" data-a="invite">Einladungslink teilen</button>${syncInfo()}`};
+const syncInfo=()=>{const i=HomeSync.info?HomeSync.info():null;if(!i)return'';return`<p class="mut" style="margin-top:10px">Haushalt <b>…${esc(i.code)}</b> · ${i.live?'live verbunden':'nicht live'}${i.last>=0?' · letztes Signal vor '+i.last+' s':''}${i.pending?' · '+i.pending+' Änderung(en) warten':''}<br>Auf beiden Handys muss dieselbe Haushalt-Endung stehen.</p><button class="btn w" data-a="resync">🔄 Jetzt abgleichen</button>`};
 /* ---- Erinnerungen (Push) ---- */
 const pushHtml=()=>{const P=window.HomePush;if(!P)return'';const b=P.blocker(),on=P.enabled();
 return`<div class="day">Erinnerungen</div><div class="it"><span class="grow"><b>Push-Erinnerungen</b><div class="mut">Termine, Gießen, Wartung und „Du bist dran“ – auch wenn die App zu ist. Kommt automatisch in deiner Ortszeit, auch auf Reisen</div></span>${b&&!on?'':sw(on,'pushtoggle','push','Push-Erinnerungen')}</div>${b&&!on?`<p class="mut">${esc(b)}</p>`:''}${window.HomeSync&&HomeSync.code()?`<button class="btn w ghost" data-a="pushcode" style="margin-top:6px">Haushalts-Code kopieren (für Einrichtung)</button>`:''}`};
@@ -403,5 +407,5 @@ pn.addEventListener('touchstart',e=>{if(pn.scrollTop>0&&!e.target.closest('.grab
 pn.addEventListener('touchmove',e=>{if(y0===null)return;dy=e.touches[0].clientY-y0;if(dy>0){pn.style.transform=`translateY(${dy}px)`;if(e.cancelable)e.preventDefault()}else{y0=null;pn.style.transform=''}},{passive:false});
 pn.addEventListener('touchend',()=>{if(y0===null)return;y0=null;pn.style.transition='transform .2s ease-out';
 if(dy>90){hap('light');pn.style.transform='translateY(100%)';setTimeout(()=>{close();pn.style.transform='';pn.style.transition=''},200)}else pn.style.transform=''})}
-if(window.HomeSync){HomeSync.start(()=>{if(migR(false))setTimeout(save,500);if(!S.lists.some(l=>l.id===S.cur)&&S.lists[0])S.cur=S.lists[0].id;store();render()},()=>S);HomeSync.onStatus(()=>{const x=$('#syncst');if(x)x.textContent=HomeSync.status()})}
+if(window.HomeSync){HomeSync.onSynced(()=>{const c1=migR(),c2=migM();if(c1||c2){save();render()}});HomeSync.start(()=>{if(!S.lists.some(l=>l.id===S.cur)&&S.lists[0])S.cur=S.lists[0].id;store();render()},()=>S);HomeSync.onStatus(()=>{const x=$('#syncst');if(x)x.textContent=HomeSync.status()})}
 }
