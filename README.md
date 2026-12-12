@@ -21,7 +21,7 @@ HTTPS oder `localhost`.
 | --- | --- |
 | `index.html` | App-Gerüst |
 | `css/styles.css` | Gestaltung (hell/dunkel) |
-| `js/app.js` | Module Übersicht, Einkauf, Termine, Wartung, Pflanzen, Aufgaben, Steuerung |
+| `js/app.js` | Module Übersicht, Einkauf, Termine, Wartung, Pflanzen, Aufgaben, Wünsche, Steuerung |
 | `js/home-api.js` | Adapter für die Wohnungssteuerung (`mock`, `http`) |
 | `js/config.js` | Auswahl des Adapters, Backend-URL |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Installierbar als App, offline nutzbar |
@@ -78,3 +78,9 @@ Beim ersten Start legt die App einen zufälligen Haushalts-Code an. Unter
 Link mit `?haushalt=CODE`; danach teilen beide dieselben Daten. Wer den Code kennt,
 kann die Daten lesen und ändern, also den Link nur an Mitbewohner weitergeben.
 Darstellung und gewählte Einkaufsliste bleiben pro Gerät.
+
+## Wünsche (Funktionen anfragen)
+
+Unter **Mehr → Wünsche** tragen alle im Haushalt neue Funktionen ein und stimmen
+ab (eine Stimme pro Gerät). Der Status (Neu → Geplant → Fertig) wechselt per Tipp auf
+das Schild. „Offene Wünsche kopieren“ erzeugt eine Liste zum Weitergeben an Claude.
