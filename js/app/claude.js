@@ -68,7 +68,7 @@ const CSCHEMA = {
   required: ['ok', 'problem', 'name', 'emoji', 'serv', 'mins', 'health', 'region', 'season', 'tags', 'ing', 'steps'],
   properties: {
     ok: { type: 'boolean', description: 'true, wenn ein Rezept gefunden wurde' },
-    problem: { type: 'string', description: 'nur bei ok=false: ein Satz auf Deutsch, was los ist' },
+    problem: { type: 'string', description: 'ein Satz auf Deutsch: was los ist oder was fehlt; sonst leer' },
     name: { type: 'string' },
     emoji: { type: 'string' },
     serv: { type: 'integer', description: 'Portionen' },
@@ -89,15 +89,15 @@ Schreibe alles auf Deutsch, wie man es in der Schweiz schreibt (ss statt ß). Ü
 
 - name: kurzer, klarer Name des Gerichts, höchstens 60 Zeichen, ohne Werbung wie „Das beste …“ oder „einfach & schnell“.
 - emoji: genau ein passendes Essens-Emoji.
-- serv: Portionen laut Rezept. Steht nichts da, schätze sie aus den Mengen.
+- serv: Portionen laut Rezept. Steht 0 oder nichts da, nimm Hinweise wie „pro Portion (1/4)“ = 4, sonst schätze aus den Mengen.
 - mins: Gesamtzeit für Vorbereiten und Kochen in Minuten. Lange Wartezeiten (Marinieren, Teig über Nacht) nicht mitzählen, aber in den Schritten erwähnen.
-- ing: eine Zutat pro Eintrag, mit den Mengen des Rezepts für serv Portionen. Form „Menge Einheit Zutat“, z. B. „200 g Spaghetti“, „1,5 dl Rahm“, „2 EL Olivenöl“, „1 Zwiebel“, „½ Bund Petersilie“. Die Menge steht als Zahl vorne (Dezimalkomma oder ½ ¼ ¾). Einheiten: g, kg, ml, dl, l, EL, TL, Msp., Prise, Dose, Bund, Pck., Stück, Becher, Glas, Scheibe, Zehe, Zweig, Handvoll. Rechne Cups, Unzen, Pfund und Sticks in g oder ml um. Ohne Menge nur die Zutat („Salz“, „Pfeffer“). Zusätze in Klammern ans Ende, z. B. „1 Zwiebel (fein gehackt)“; kein Komma innerhalb einer Zutat. Zwischentitel wie „Für die Sauce“ weglassen.
+- ing: eine Zutat pro Eintrag, mit den Mengen des Rezepts für serv Portionen. Form „Menge Einheit Zutat“, z. B. „200 g Spaghetti“, „1,5 dl Rahm“, „2 EL Olivenöl“, „1 Zwiebel“, „½ Bund Petersilie“. Die Menge steht als Zahl vorne (Dezimalkomma oder ½ ¼ ¾). Einheiten: g, kg, ml, dl, l, EL, TL, Msp., Prise, Dose, Bund, Pck., Stück, Becher, Glas, Scheibe, Zehe, Zweig, Handvoll. Rechne Cups, Unzen, Pfund und Sticks in g oder ml um. Ohne Menge nur die Zutat („Salz“, „Pfeffer“). Erfinde oder schätze nie Mengen: Steht statt einer Zahl ein Platzhalter („NaN“, „0“, leer), schreib nur die Zutat, ausser die Menge steht anderswo im Rezept (z. B. „ca. 50 g“ in Klammern oder in der Zubereitung). Zusätze in Klammern ans Ende, z. B. „1 Zwiebel (fein gehackt)“; kein Komma innerhalb einer Zutat. Zwischentitel wie „Für die Sauce“ weglassen.
 - steps: die Zubereitung in klaren Schritten, je ein bis zwei Sätze, höchstens 12. Temperaturen in °C mit Ober-/Unterhitze oder Umluft, Zeiten in Minuten. Nichts dazuerfinden; fehlt die Anleitung, schreibe kurze, naheliegende Schritte.
 - tags: alle zutreffenden Merkmale. huhn = Poulet, Huhn, Truthahn; speck = Speck, Bacon, Pancetta; rind = Rind, Kalb und anderes Fleisch ohne eigenen Tag (Wild, Ente, Kaninchen); schwein = Schweinefleisch, Schinken, Wurst; lamm = Lamm, Ziege; fisch = Fisch; meer = Crevetten, Muscheln, Tintenfisch und andere Meeresfrüchte; scharf = deutlich scharf; laktose = enthält Milch, Rahm, Butter, Käse oder Joghurt; gluten = enthält Weizen, Dinkel, Gerste oder Roggen (Mehl, Pasta, Brot, Couscous, normale Sojasauce); nuss = enthält Nüsse, Mandeln oder Erdnüsse. Ohne Fleisch und Fisch ist das Gericht vegetarisch – dafür gibt es keinen Tag.
 - region: ch Schweiz, de Deutschland & Österreich, it Italien, med Mittelmeer & Orient (Griechenland, Spanien, Türkei, Nahost, Nordafrika), asia Asien, ind Indien, lat Lateinamerika, int alles andere.
 - season: Jahreszeiten, in die das Gericht besonders passt (fr Frühling, so Sommer, he Herbst, wi Winter). Nur bei saisonalen Hauptzutaten (Spargel, Bärlauch, Beeren, Kürbis, Marroni) oder typischen Saisongerichten (Raclette, Fondue, kalte Sommersalate); sonst leer = ganzjährig.
 - health: 90 sehr gesund (viel Gemüse, mager, Vollkorn), 75 gesund, 60 ausgewogen, 40 Gönn-Essen (frittiert, viel Rahm, Käse oder Zucker).
-- ok und problem: Findest du kein Rezept (Seite nicht erreichbar, kein Rezept darauf, Foto unlesbar), setze ok=false, erkläre in problem in einem Satz, was los ist, und lass name, ing und steps leer. Sonst ok=true und problem leer.`;
+- ok und problem: Findest du kein Rezept (Seite nicht erreichbar, kein Rezept darauf, Foto unlesbar), setze ok=false, erkläre in problem in einem Satz, was los ist, und lass name, ing und steps leer. Ist das Rezept da, aber unvollständig (z. B. fehlen bei mehreren Zutaten die Mengen, weil die Seite sie erst im Browser ausrechnet), setze ok=true, übernimm alles Vorhandene und nenne in problem kurz, was fehlt. Sonst ok=true und problem leer.`;
 
 /* ---- Eingabe ---- */
 const CURL = /\bhttps?:\/\/[^\s<>"']+|\bwww\.[^\s<>"']+\.[^\s<>"']+/i;
@@ -422,6 +422,17 @@ const cImport = async txt => {
       return;
     }
     fillRec(r, true);
+    if (r.problem) {
+      // unvollständig (z. B. Mengen fehlen): Eingabe stehen lassen, damit ein Foto dazu und nochmal geht
+      $('#sb details.imp').open = true;
+      cSt(
+        `⚠ ${esc(r.problem)} Tipp: Screenshot der Zutatenliste mit 📷 Foto dazunehmen und nochmal erkennen. · ${fmtUsd(job.usd)}`,
+        'err',
+      );
+      hap('warn');
+      toast('Übernommen, aber unvollständig – bitte prüfen');
+      return;
+    }
     CIMG = [];
     cThumbs();
     $('#impt').value = '';
