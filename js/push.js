@@ -25,6 +25,46 @@ window.HomePush = (function () {
       return '';
     }
   };
+  /* Einstellungen pro Handy (werden mit dem Abo im Haushalt gespeichert, remind.mjs liest sie) */
+  const DEF = {
+    ev: 1, // vor Terminen erinnern
+    lead: [60], // Minuten vorher: 15, 30, 60, 120, 1440 (= am Vortag)
+    am: 1, // Tagesübersicht am Morgen
+    amT: '07:00',
+    pm: 0, // Vorschau am Abend auf morgen
+    pmT: '20:00',
+    inc: { ev: 1, tk: 1, pl: 1, wt: 1 }, // was in Übersicht/Vorschau kommt
+    q: 0, // Ruhezeit
+    qF: '22:00',
+    qT: '07:00',
+  };
+  function prefs() {
+    let p = {};
+    try {
+      p = JSON.parse(localStorage.getItem(KEY + '.p') || '{}') || {};
+    } catch (e) {}
+    return Object.assign({}, DEF, p, {
+      inc: Object.assign({}, DEF.inc, p.inc),
+      lead: Array.isArray(p.lead) ? p.lead : DEF.lead,
+    });
+  }
+  let pt = 0;
+  /* Speichern und (kurz verzögert) beim Haushalt nachtragen */
+  function setPrefs(p) {
+    try {
+      localStorage.setItem(KEY + '.p', JSON.stringify(p));
+    } catch (e) {}
+    clearTimeout(pt);
+    return new Promise(res => {
+      pt = setTimeout(() => {
+        if (!enabled() || blocker()) return res(true);
+        enable((api.getMember && api.getMember()) || JSON.parse(localStorage.getItem(KEY + '.m') || 'null'), true).then(
+          () => res(true),
+          () => res(false),
+        );
+      }, 700);
+    });
+  }
   const enabled = () => {
     try {
       return !!localStorage.getItem(KEY);
@@ -60,6 +100,7 @@ window.HomePush = (function () {
           member: member ? member.id : '',
           name: member ? member.name : '',
           tz: tz(),
+          prefs: prefs(),
           at: Date.now(),
         }),
       ),
@@ -113,6 +154,6 @@ window.HomePush = (function () {
     if (!document.hidden) checkTz();
   });
 
-  const api = { supported, tz, enabled, blocker, enable, disable, refresh };
+  const api = { supported, tz, enabled, blocker, enable, disable, refresh, prefs, setPrefs, DEF };
   return api;
 })();

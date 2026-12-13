@@ -38,6 +38,7 @@
 <script src="js/app/actions.js"></script>
 <script src="js/app/zwei.js"></script>
 <script src="js/app/claude.js"></script>
+<script src="js/app/erinnern.js"></script>
 <script src="js/app/main.js"></script>
 <script>if('serviceWorker' in navigator&&location.protocol!=='file:'){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{if(!r)return;const u=()=>r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(!document.hidden)u()})});let had=!!navigator.serviceWorker.controller,rl=false;const re=()=>{if(rl)return;const a=document.activeElement,s=document.getElementById('sh');if((s&&!s.hidden)||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))){setTimeout(re,3000);return}rl=true;location.reload()};navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had){had=true;return}re()})}</script>
 </body>

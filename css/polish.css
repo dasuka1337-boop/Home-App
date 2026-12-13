@@ -1763,3 +1763,20 @@ a.btn {
 .grow > span.ed {
   display: block;
 }
+
+/* Erinnerungen anpassen: Uhrzeit-Auswahl in der Zeile */
+.rsel {
+  min-height: 40px;
+  padding: 0 10px;
+  margin-right: 10px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line);
+  background: var(--inp);
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.rsel:focus {
+  outline: 0;
+  border-color: var(--g2);
+}

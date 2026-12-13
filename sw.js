@@ -1,5 +1,5 @@
 /* Offline-Cache für die App-Hülle. Bei Änderungen VERSION erhöhen. */
-const VERSION = 'forest-1.12.0';
+const VERSION = 'forest-1.13.0';
 const SHELL = [
   './',
   'index.html',
@@ -22,6 +22,7 @@ const SHELL = [
   'js/app/actions.js',
   'js/app/zwei.js',
   'js/app/claude.js',
+  'js/app/erinnern.js',
   'js/app/main.js',
   'manifest.webmanifest',
   'icons/icon.svg',
