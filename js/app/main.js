@@ -238,8 +238,9 @@ if (!me())
 if (window.HomeSync) {
   HomeSync.onSynced(() => {
     const c1 = migR(),
-      c2 = migM();
-    if (c1 || c2) {
+      c2 = migM(),
+      c3 = pruneEv();
+    if (c1 || c2 || c3) {
       save();
       render();
     }

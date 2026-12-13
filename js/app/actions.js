@@ -25,6 +25,10 @@ const A = {
   qa(el) {
     form(el.dataset.id);
   },
+  pastt() {
+    PAST = !PAST;
+    render();
+  },
   edit(el) {
     const k = el.dataset.k,
       o = (S[EDC[k]] || []).find(x => x.id === el.dataset.id);
