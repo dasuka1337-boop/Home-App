@@ -313,7 +313,13 @@ const essRez = () => {
     ['fast', '⏱ Schnell'],
     ['veggie', '🥦 Veggie'],
     ['huhn', '🐔 Hähnchen'],
+    ['rind', '🐄 Rind'],
+    ['schwein', '🐖 Schwein'],
+    ['speck', '🥓 Speck'],
+    ['lamm', '🐑 Lamm'],
     ['fisch', '🐟 Fisch'],
+    ['meer', '🦐 Meeresfrüchte'],
+    ['scharf', '🌶️ Scharf'],
   ]
     .map(
       c => `<button class="chip sm" aria-pressed="${RFIL === c[0]}" data-a="rfil" data-id="${c[0]}">${c[1]}</button>`,
