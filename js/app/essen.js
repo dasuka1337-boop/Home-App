@@ -90,7 +90,9 @@ const INGS = [
   ['brokkoli', 'Brokkoli'],
   ['blumenkohl', 'Blumenkohl'],
   ['spinat', 'Spinat'],
-  ['tomate', 'Tomaten', 'tomate'],
+  ['tomate', 'Tomaten (alle)', 'tomate|pelati|passata'],
+  ['tomroh', 'Tomaten roh'],
+  ['tomkoch', 'Tomaten gekocht & Sauce'],
   ['karotte', 'Karotten', 'karotte|möhre|rüebli'],
   ['erbsen', 'Erbsen', '(^|\\s)erbse'],
   ['mais', 'Mais', '(^|\\s)mais'],
@@ -110,7 +112,37 @@ const INGS = [
   ['ei', 'Eier', '(^|\\s)(ei|eier)(\\s|$)'],
   ['ingwer', 'Ingwer'],
   ['chili', 'Chili', 'chili'],
+  // Fisch & Meeresfrüchte einzeln (eigener Abschnitt in den Vorlieben)
+  ['lachs', 'Lachs', '(?<!see)lachs(?!forelle)'],
+  ['thunfisch', 'Thunfisch', 'thunfisch|thon'],
+  [
+    'weissfisch',
+    'Weisser Fisch',
+    'kabeljau|dorsch|zander|egli|seelachs|felchen|wei(ss|ß)fisch|weisse fisch|dorade|wolfsbarsch|pangasius|tilapia|barsch|scholle|forelle|fischfilet',
+  ],
+  ['crevetten', 'Crevetten', 'crevett|krevett|garnele|shrimp|scampi'],
+  ['muscheln', 'Muscheln', 'muschel|vongole'],
+  ['tintenfisch', 'Tintenfisch', 'tintenfisch|calamar|oktopus|pulpo|sepia'],
 ];
+const FISHI = ['lachs', 'thunfisch', 'weissfisch', 'crevetten', 'muscheln', 'tintenfisch'];
+/* Tomaten roh oder gekocht: Dose, passiert, Sauce, Mark = gekocht. Frische Tomaten gelten als gekocht, wenn
+   ein Schritt mit Tomaten sie brät, köchelt oder backt – oder später alles in den Ofen kommt. */
+const TOMP = /dose[n]? (gehackte )?tomate|gehackte tomate|passiert|tomatensauce|tomatenmark|tomatenpür|pelati|passata/i,
+  TOMF = /tomate/i,
+  TOMC = /mitbrat|köchel|kochen|schmor|dünst|garen|backen|zugeben|einrühren|in eine form/i;
+const tomCooked = r => {
+  const st = r.steps || [],
+    i = st.findIndex(x => /tomat/i.test(x)),
+    t = st.filter(x => /tomat/i.test(x));
+  if (t.some(x => TOMC.test(x) && !/servier/i.test(x))) return true;
+  return st.slice(Math.max(0, i)).some(x => /backen|ofen\b|im ofen|gratinier/i.test(x)) && !/salat/i.test(r.name);
+};
+const tomOf = r => {
+  const ing = r.ing || [],
+    proc = ing.some(x => TOMP.test(x)),
+    fresh = ing.some(x => TOMF.test(x) && !TOMP.test(x));
+  return { roh: fresh && !tomCooked(r), koch: proc || (fresh && tomCooked(r)) };
+};
 const ingRx = w => {
   const d = INGS.find(x => x[0] === w);
   try {
@@ -119,7 +151,17 @@ const ingRx = w => {
     return /^$/;
   }
 };
+// Welche Zutatenzeile im Rezept markieren? (bei Tomaten je nach roh/gekocht)
+const ingLineRx = (r, w) =>
+  w === 'tomkoch'
+    ? (r.ing || []).some(x => TOMP.test(x))
+      ? TOMP
+      : TOMF
+    : w === 'tomroh'
+      ? { test: x => TOMF.test(x) && !TOMP.test(x) }
+      : ingRx(w);
 const ingHit = (r, w) => {
+  if (w === 'tomroh' || w === 'tomkoch') return tomOf(r)[w === 'tomroh' ? 'roh' : 'koch'];
   const x = ingRx(w);
   return (r.ing || []).some(s => x.test(splitIng(s).n));
 };
@@ -357,7 +399,20 @@ const prefHtml = m => {
     st = w => (nog.includes(w) ? ' nogo' : noi.includes(w) ? ' no' : ''),
     lb = (w, l) => (nog.includes(w) ? '🚫 ' : '') + esc(l);
   return `<p class="mut" style="margin-top:0">Was ${esc(m.name)} nicht isst. Gilt auch für Rezepte „für beide“.</p><div class="day" style="margin-top:4px">Fleisch, Fisch & Sonstiges</div><div class="chips wrap">${TAGS.map(t => `<button class="chip sm ${(m.no || []).includes(t[0]) ? 'no' : ''}" data-a="pref" data-m="${m.id}" data-id="${t[0]}">${t[2]} ${t[1]}</button>`).join('')}</div>
-<div class="day">Gemüse & Zutaten</div><div class="chips wrap">${INGS.map(t => `<button class="chip sm${st(t[0])}" data-a="prefi" data-m="${m.id}" data-id="${t[0]}">${lb(t[0], t[1])}</button>`).join('')}${own.map(w => `<button class="chip sm${st(w)}" data-a="prefi" data-m="${m.id}" data-id="${esc(w)}">${lb(w, w)}${nog.includes(w) ? ' ✕' : ''}</button>`).join('')}</div>
+<div class="day">Fisch & Meeresfrüchte einzeln</div><div class="chips wrap">${INGS.filter(t => FISHI.includes(t[0]))
+    .map(
+      t =>
+        `<button class="chip sm${st(t[0])}" data-a="prefi" data-m="${m.id}" data-id="${t[0]}">${lb(t[0], t[1])}</button>`,
+    )
+    .join('')}</div>
+<div class="day">Gemüse & Zutaten</div><div class="chips wrap">${INGS.filter(t => !FISHI.includes(t[0]))
+    .map(
+      t =>
+        `<button class="chip sm${st(t[0])}" data-a="prefi" data-m="${m.id}" data-id="${t[0]}">${lb(t[0], t[1])}</button>`,
+    )
+    .join(
+      '',
+    )}${own.map(w => `<button class="chip sm${st(w)}" data-a="prefi" data-m="${m.id}" data-id="${esc(w)}">${lb(w, w)}${nog.includes(w) ? ' ✕' : ''}</button>`).join('')}</div>
 <div class="row" style="gap:8px;margin-top:10px"><input class="srch" style="margin:0" id="noi-${m.id}" type="text" maxlength="30" placeholder="Andere Zutat, z. B. Rosinen" autocomplete="off"><button class="btn" data-a="prefadd" data-m="${m.id}">Hinzufügen</button></div>
 <p class="mut">Zutaten antippen: 1× <span class="chip sm no">lieber nicht</span> – kommt eine vor, wird sie im Rezept zum Weglassen oder Ersetzen markiert, ab zwei wird das Rezept ausgeblendet. 2× <span class="chip sm nogo">🚫 No-Go</span> – Rezepte damit werden immer ausgeblendet. 3× zurück.</p>
 <p class="mut">Fleisch, Fisch & Sonstiges: Rezepte damit werden ausgeblendet.</p>
@@ -558,11 +613,11 @@ const ingHtml = r => {
   const f = RSV.n / servOf(r),
     sw = mem()
       .filter(m => okFor(r, [m.id]))
-      .flatMap(m => swapsOf(r, m).map(w => [m, ingRx(w)]));
+      .flatMap(m => swapsOf(r, m).map(w => [m, ingLineRx(r, w), /^tom/.test(w)]));
   return (r.ing || [])
     .map(s => {
       const g = splitIng(scaleIng(s, f)),
-        who = sw.filter(x => x[1].test(splitIng(s).n)).map(x => x[0].name);
+        who = sw.filter(x => x[1].test(x[2] ? s : splitIng(s).n)).map(x => x[0].name);
       return who.length
         ? `<li class="swap"><span><s>${esc(g.n)}</s><small>Für ${esc(who.join(' & '))}: weglassen oder ersetzen</small></span><span class="mut">${esc(g.q)}</span></li>`
         : `<li><span>${esc(g.n)}</span><span class="mut">${esc(g.q)}</span></li>`;
