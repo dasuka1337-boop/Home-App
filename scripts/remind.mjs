@@ -9,7 +9,8 @@
 //   VAPID_PRIVATE_KEY  privater Schlüssel (Secret)
 //   TZ_NAME            Standard-Zeitzone (Europe/Zurich), falls ein Handy keine eigene meldet.
 //                      Jedes Handy speichert seine Zeitzone beim Anmelden: Erinnerungen kommen in dessen Ortszeit.
-//   MORNING_HOUR       ab wann die Tageszusammenfassung kommt (Standard 7)
+//   MORNING_HOUR       Standard-Uhrzeit der Tagesübersicht (7), falls ein Handy nichts eingestellt hat
+//   Pro Handy einstellbar (push/<id>.prefs): Vorlauf Termine, Übersicht morgens, Vorschau abends, Inhalte, Ruhezeit.
 //   DRY_RUN=1          nichts senden, nur ausgeben
 import webpush from 'web-push';
 
@@ -105,8 +106,41 @@ const S = {
   members: coll(tree, 'members'),
 };
 
-// ---- Was ist fällig? (pro Zeitzone, in deren Ortszeit) ----
-function dueFor(tz) {
+// ---- Einstellungen pro Handy (Mehr → Erinnerungen anpassen); ohne Einstellungen wie bisher ----
+const hm = t => {
+  const [h, m] = String(t || '')
+    .split(':')
+    .map(Number);
+  return isNaN(h) ? null : h * 60 + (m || 0);
+};
+const pad = n => String(n).padStart(2, '0');
+const DEF = {
+  ev: 1,
+  lead: [60],
+  am: 1,
+  amT: pad(MORNING) + ':00',
+  pm: 0,
+  pmT: '20:00',
+  inc: { ev: 1, tk: 1, pl: 1, wt: 1 },
+  q: 0,
+  qF: '22:00',
+  qT: '07:00',
+};
+const prefsOf = s => {
+  const p = s.prefs && typeof s.prefs === 'object' ? s.prefs : {};
+  const lead = (Array.isArray(p.lead) ? p.lead : DEF.lead).map(Number).filter(n => n > 0 && n <= 1440);
+  return { ...DEF, ...p, inc: { ...DEF.inc, ...(p.inc || {}) }, lead };
+};
+const inQuiet = (p, min) => {
+  if (!p.q) return false;
+  const f = hm(p.qF),
+    t = hm(p.qT);
+  if (f == null || t == null || f === t) return false;
+  return f < t ? min >= f && min < t : min >= f || min < t;
+};
+
+// ---- Was ist fällig? (für ein Handy, in dessen Ortszeit) ----
+function clock(tz) {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat('en-CA', {
       timeZone: tz,
@@ -120,8 +154,20 @@ function dueFor(tz) {
       .formatToParts(NOW)
       .map(p => [p.type, p.value]),
   );
-  const TODAY = `${parts.year}-${parts.month}-${parts.day}`;
-  const MIN = +parts.hour * 60 + +parts.minute;
+  return {
+    today: `${parts.year}-${parts.month}-${parts.day}`,
+    min: +parts.hour * 60 + +parts.minute,
+    label: `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`,
+  };
+}
+
+function dueFor(s, tz) {
+  const { today: TODAY, min: MIN } = clock(tz);
+  const P = prefsOf(s);
+  const z = tz.replace(/[^A-Za-z0-9]/g, '_');
+  const msgs = []; // { key, old?, title, body, url, tag }
+  if (inQuiet(P, MIN)) return { today: TODAY, msgs, quiet: true };
+  const TOMORROW = addD(TODAY, 1);
   const left = o => diff(TODAY, addD(o.last, o.days));
   const isDone = t =>
     t.freq === 'd' ? t.done === TODAY : t.freq === 'w' ? !!t.done && wk(t.done) === wk(TODAY) : !!t.done;
@@ -132,104 +178,134 @@ function dueFor(tz) {
     while (d < day && k < 3000) d = occ(e.date, e.rep, ++k);
     return d === day;
   };
-  const occursToday = e => occursOn(e, TODAY);
-  const TOMORROW = addD(TODAY, 1);
-  const msgs = []; // { key, member|null, title, body, url, tag }
-  const hm = t => {
-    const [h, m] = (t || '').split(':').map(Number);
-    return isNaN(h) ? null : h * 60 + (m || 0);
+  const names = Object.fromEntries(S.members.map(m => [m.id, m.name]));
+  const evList = day =>
+    S.events
+      .filter(e => occursOn(e, day))
+      .sort((a, b) => (a.time || '99').localeCompare(b.time || '99'))
+      .map(e => (e.time ? e.time + ' ' : '') + e.title);
+  const myTasks = () => {
+    const open = S.tasks.filter(t => !isDone(t) && t.as);
+    if (s.member) return open.filter(t => t.as === s.member).map(t => t.title);
+    return open.map(t => (names[t.as] ? names[t.as] + ': ' : '') + t.title);
   };
 
-  // 1) Termine: 60 Minuten vorher (für Termine kurz nach Mitternacht schon am Vorabend)
-  for (const e of S.events) {
-    const t = hm(e.time);
-    if (t == null) continue;
-    const day =
-      MIN >= t - 60 && MIN < t && occursToday(e)
-        ? TODAY
-        : t < 60 && MIN >= t + 1380 && occursOn(e, TOMORROW)
-          ? TOMORROW
-          : '';
-    if (day)
+  // 1) Termine: zur gewählten Vorlaufzeit. Kam die Zeit schon (z. B. Ruhezeit), nur die nächstliegende – keine Flut.
+  if (P.ev && P.lead.length)
+    for (const e of S.events) {
+      const t = hm(e.time);
+      if (t == null) continue;
+      for (const [day, off] of [
+        [TODAY, 0],
+        [TOMORROW, 1440],
+      ]) {
+        const at = off + t;
+        if (at <= MIN || !occursOn(e, day)) continue;
+        // „Am Vortag“ nur für morgige Termine
+        const L = P.lead.filter(l => at - l <= MIN && (l < 1440 || off)).sort((a, b) => a - b)[0];
+        if (!L) continue;
+        const inMin = at - MIN;
+        msgs.push({
+          key: `ev-${e.id}-${day}-${L}`,
+          old: L === 60 ? `ev-${e.id}-${day}-${z}` : '',
+          title:
+            (inMin >= 720 ? (day === TOMORROW ? 'Morgen' : 'Heute') + ' um ' : 'Um ') + `${e.time} Uhr: ${e.title}`,
+          body:
+            e.note ||
+            (inMin >= 720
+              ? 'Termin'
+              : inMin >= 90
+                ? `In etwa ${Math.round(inMin / 60)} Stunden`
+                : `In ${inMin} Minuten`),
+          url: './#termine',
+          tag: 'ev-' + e.id,
+        });
+      }
+    }
+
+  const name = s.member ? names[s.member] || s.name || '' : '';
+  // 2) Tagesübersicht am Morgen
+  const amT = hm(P.amT);
+  if (P.am && amT != null && MIN >= amT) {
+    const lines = [];
+    const evs = P.inc.ev ? evList(TODAY) : [];
+    const tasks = P.inc.tk ? myTasks() : [];
+    const plants = P.inc.pl ? S.plants.filter(p => left(p) <= 0).map(p => p.name) : [];
+    const maint = P.inc.wt ? S.maint.filter(m => left(m) <= 0).map(m => m.title) : [];
+    if (evs.length) lines.push('📅 ' + evs.join(', '));
+    if (tasks.length) lines.push((s.member ? '🧹 Du bist dran: ' : '🧹 Dran: ') + tasks.join(', '));
+    if (plants.length) lines.push('🌿 Gießen: ' + plants.join(', '));
+    if (maint.length) lines.push('🔧 Wartung: ' + maint.join(', '));
+    if (lines.length)
       msgs.push({
-        key: `ev-${e.id}-${day}`,
-        member: null,
-        title: `Um ${e.time} Uhr: ${e.title}`,
-        body: e.note || 'Termin in Kürze',
-        url: './#termine',
-        tag: 'ev-' + e.id,
+        key: `morning-${TODAY}`,
+        old: `morning-${TODAY}-${s.member || 'all'}-${z}`,
+        title: name ? 'Guten Morgen, ' + name : 'Heute in der Wohnung',
+        body: lines.join('\n'),
+        url: './#uebersicht',
+        tag: 'morning',
       });
   }
 
-  // 2) Tageszusammenfassung am Morgen, pro Person
-  if (MIN >= MORNING * 60) {
-    const plants = S.plants.filter(p => left(p) <= 0).map(p => p.name);
-    const maint = S.maint.filter(m => left(m) <= 0).map(m => m.title);
-    const evs = S.events
-      .filter(occursToday)
-      .sort((a, b) => (a.time || '99').localeCompare(b.time || '99'))
-      .map(e => (e.time ? e.time + ' ' : '') + e.title);
-    const people = S.members.length ? S.members : [{ id: '', name: '' }];
-    for (const m of people) {
-      const tasks = S.tasks.filter(t => !isDone(t) && t.as && t.as === m.id).map(t => t.title);
-      const lines = [];
-      if (evs.length) lines.push('📅 ' + evs.join(', '));
-      if (tasks.length) lines.push('🧹 Du bist dran: ' + tasks.join(', '));
-      if (plants.length) lines.push('🌿 Gießen: ' + plants.join(', '));
-      if (maint.length) lines.push('🔧 Wartung: ' + maint.join(', '));
-      if (lines.length)
-        msgs.push({
-          key: `morning-${TODAY}-${m.id || 'all'}`,
-          member: m.id || null,
-          title: m.name ? 'Guten Morgen, ' + m.name : 'Heute in der Wohnung',
-          body: lines.join('\n'),
-          url: './#uebersicht',
-          tag: 'morning',
-        });
-    }
+  // 3) Vorschau am Abend auf morgen
+  const pmT = hm(P.pmT);
+  if (P.pm && pmT != null && MIN >= pmT) {
+    const lines = [];
+    const evs = P.inc.ev ? evList(TOMORROW) : [];
+    const tasks = P.inc.tk ? myTasks() : [];
+    const plants = P.inc.pl ? S.plants.filter(p => left(p) <= 1).map(p => p.name) : [];
+    const maint = P.inc.wt ? S.maint.filter(m => left(m) <= 1).map(m => m.title) : [];
+    if (evs.length) lines.push('📅 Morgen: ' + evs.join(', '));
+    if (tasks.length) lines.push('🧹 Noch offen: ' + tasks.join(', '));
+    if (plants.length) lines.push('🌿 Gießen: ' + plants.join(', '));
+    if (maint.length) lines.push('🔧 Wartung: ' + maint.join(', '));
+    if (lines.length)
+      msgs.push({
+        key: `evening-${TODAY}`,
+        title: name ? 'Vorschau auf morgen, ' + name : 'Morgen in der Wohnung',
+        body: lines.join('\n'),
+        url: './#uebersicht',
+        tag: 'evening',
+      });
   }
-  const z = tz.replace(/[^A-Za-z0-9]/g, '_');
-  return {
-    today: TODAY,
-    label: `${TODAY} ${parts.hour}:${parts.minute}`,
-    msgs: msgs.map(m => Object.assign(m, { key: m.key + '-' + z })),
-  };
+  return { today: TODAY, msgs };
 }
 
-// ---- Senden ----
+// ---- Senden (jedes Handy einzeln, mit seinen Einstellungen) ----
 const tzOf = s => (s.tz && validTz(s.tz) ? s.tz : TZ);
 const log = {},
   gone = [],
-  info = [];
+  info = new Set();
 let todoN = 0,
   TODAY = '';
-for (const tz of [...new Set(subs.map(tzOf))]) {
-  const r = dueFor(tz);
+for (const s of subs) {
+  const tz = tzOf(s);
+  info.add(clock(tz).label + ' (' + tz + ')');
+  const r = dueFor(s, tz);
   TODAY = TODAY || r.today;
-  info.push(r.label + ' (' + tz + ')');
-  const todo = r.msgs.filter(m => !sent[m.key]);
+  if (r.quiet) console.log('Ruhezeit:', s.name || s.id);
+  const sid = s.id.replace(/[^A-Za-z0-9_-]/g, '_');
+  // „old“: Schlüssel aus Version ≤ 1.12 (pro Zeitzone) – damit nach dem Umstieg nichts doppelt kommt
+  const todo = r.msgs.filter(m => !sent[m.key + '-' + sid] && !(m.old && sent[m.old]));
   todoN += todo.length;
   for (const m of todo) {
-    const targets = subs.filter(s => tzOf(s) === tz && (!m.member || !s.member || s.member === m.member));
-    let ok = false,
-      retry = false;
-    for (const s of targets) {
-      const payload = JSON.stringify({ title: m.title, body: m.body, url: m.url, tag: m.tag });
-      if (DRY) {
-        console.log('[DRY]', s.name || s.id, '→', m.title, '|', m.body.replace(/\n/g, ' / '));
-        continue;
-      }
-      try {
-        await webpush.sendNotification(s.sub, payload, { TTL: 3600 });
-        console.log('gesendet:', s.name || s.id, '→', m.title);
-        ok = true;
-      } catch (e) {
-        console.log('Fehler', s.name || s.id, e.statusCode || e.message);
-        if (e.statusCode === 404 || e.statusCode === 410) gone.push(s.id);
-        else retry = true; // vorübergehender Fehler: beim nächsten Lauf (15 Min.) nochmals versuchen
-      }
+    const payload = JSON.stringify({ title: m.title, body: m.body, url: m.url, tag: m.tag });
+    if (DRY) {
+      console.log('[DRY]', s.name || s.id, '→', m.title, '|', m.body.replace(/\n/g, ' / '));
+      continue;
     }
-    if (ok || !retry) log[m.key] = r.today;
+    try {
+      await webpush.sendNotification(s.sub, payload, { TTL: 3600 });
+      console.log('gesendet:', s.name || s.id, '→', m.title);
+      log[m.key + '-' + sid] = r.today;
+    } catch (e) {
+      console.log('Fehler', s.name || s.id, e.statusCode || e.message);
+      if (e.statusCode === 404 || e.statusCode === 410) {
+        gone.push(s.id);
+        break;
+      }
+      // sonst: vorübergehender Fehler, beim nächsten Lauf (15 Min.) nochmals versuchen
+    }
   }
 }
 if (!TODAY) TODAY = iso(NOW);
@@ -242,4 +318,4 @@ if (!DRY && Object.keys(log).length) {
   const r = await fetch(BASE + '.json', { method: 'PATCH', body: JSON.stringify(body) });
   if (!r.ok) console.log('Protokoll konnte nicht gespeichert werden:', r.status);
 }
-console.log(`${info.join(', ')} · ${subs.length} Handy(s) · ${todoN} neue Erinnerung(en)`);
+console.log(`${[...info].join(', ')} · ${subs.length} Handy(s) · ${todoN} neue Erinnerung(en)`);
