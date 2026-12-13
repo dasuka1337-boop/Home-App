@@ -593,6 +593,35 @@ const cookOff = () => {
 document.addEventListener('visibilitychange', () => {
   if (COOK && !CWL && document.visibilityState === 'visible') cookLock();
 });
+/* Rezept an einem beliebigen Tag einplanen: Tag (nächste 3 Wochen) und für wen */
+let RP = null;
+const rplanHtml = () => {
+  const r = rec(RP.id),
+    days = Array.from({ length: 21 }, (_, i) => addD(today(), i)),
+    who = [['all', 'Für beide']].concat(mem().map(m => [m.id, 'Für ' + m.name])),
+    cur = mealOf(RP.d, RP.w),
+    cr = cur && cur.r && rec(cur.r);
+  return `<div class="day" style="margin-top:0">Für wen?</div><div class="chips wrap">${who.map(x => `<button class="chip" aria-pressed="${RP.w === x[0]}" data-a="rpw" data-id="${x[0]}">${esc(x[1])}</button>`).join('')}</div>
+<div class="day">Welcher Tag?</div><div class="chips wrap">${days
+    .map(d => {
+      const m = mealOf(d, RP.w),
+        n = diff(today(), d);
+      return `<button class="chip sm" aria-pressed="${RP.d === d}" data-a="rpd" data-id="${d}">${n === 0 ? 'Heute' : n === 1 ? 'Morgen' : esc(fmt(d, { weekday: 'short', day: 'numeric', month: 'short' }))}${m && (m.r || m.t) ? ' ·' : ''}</button>`;
+    })
+    .join('')}</div>
+<p class="mut">${esc(dayLbl(RP.d))}${cr && cr.id !== r.id ? ` ist schon „${esc(cr.name)}“ geplant – wird ersetzt.` : cur && cur.t ? ` ist schon „${esc(cur.t)}“ geplant – wird ersetzt.` : '.'} Tage mit · haben schon ein Essen.</p>
+<div class="row" style="gap:8px;margin-top:8px"><button class="btn ghost" data-a="ropen" data-id="${r.id}">Zurück</button><button class="btn p grow" data-a="rpgo">${esc(r.emoji || '🍽')} Einplanen</button></div>`;
+};
+const rplanSheet = id => {
+  const r = rec(id);
+  if (!r) return;
+  RP = RP && RP.id === id ? RP : { id, d: addD(today(), 1), w: 'all' };
+  openSheet(`📅 ${r.name}`, `<div id="rplan">${rplanHtml()}</div>`, 1);
+};
+const rplanRe = () => {
+  const b = $('#rplan');
+  if (b) b.innerHTML = rplanHtml();
+};
 const recSheet = (id, people) => {
   const r = rec(id);
   if (!r) return;
@@ -613,7 +642,8 @@ const recSheet = (id, people) => {
     }</p>
 <div class="psv"><span class="grow"><b>🍳 Kochmodus</b><small class="mut">Bildschirm bleibt an, solange das Rezept offen ist</small></span>${sw(false, 'cook', r.id, 'Kochmodus: Bildschirm bleibt an')}</div>
 <div class="day">Zutaten</div><div class="psv"><span class="grow"><b>Portionen</b><small class="mut" id="rsvo">${rsvNote(r)}</small></span><span class="step"><button class="ib" data-a="rsv" data-v="-1" aria-label="Weniger Portionen">${ic('minus')}</button><b id="rsvn">${RSV.n}</b><button class="ib" data-a="rsv" data-v="1" aria-label="Mehr Portionen">${ic('plus')}</button></span></div><ul class="ing" id="ringl">${ingHtml(r)}</ul>${(r.steps || []).length ? `<div class="day">Zubereitung</div><ol class="steps" id="rsteps">${stepHtml(r)}</ol><p class="mut" style="font-size:13px">Tipp: Schritt antippen, um ihn abzuhaken.</p>` : ''}
-<div class="row" style="gap:8px;margin-top:12px"><button class="btn p grow" data-a="rtoday" data-id="${r.id}">Heute kochen</button><button class="btn grow" data-a="rshop" data-id="${r.id}">${ic('cart')}Einkaufen</button></div>
+<div class="row" style="gap:8px;margin-top:12px"><button class="btn p grow" data-a="rtoday" data-id="${r.id}">Heute kochen</button><button class="btn grow" data-a="rplan" data-id="${r.id}">${ic('cal')}Anderer Tag</button></div>
+<div class="row" style="gap:8px;margin-top:10px"><button class="btn grow" data-a="rshop" data-id="${r.id}">${ic('cart')}Einkaufen</button></div>
 <div class="row" style="gap:8px;margin-top:10px"><button class="btn grow" data-a="redit" data-id="${r.id}">✏️ Rezept anpassen</button><button class="btn ghost" data-a="rdel" data-id="${r.id}">Löschen</button></div>`,
     1,
   );
@@ -887,6 +917,28 @@ const EA = {
     close();
     render();
     toast(n ? n + ' Zutaten auf die Einkaufsliste' : 'Alles schon auf der Liste');
+  },
+  rplan(el) {
+    RP = null;
+    rplanSheet(el.dataset.id);
+  },
+  rpd(el) {
+    RP.d = el.dataset.id;
+    rplanRe();
+  },
+  rpw(el) {
+    RP.w = el.dataset.id;
+    rplanRe();
+  },
+  rpgo() {
+    const { id, d, w } = RP;
+    setMeal(d, w, { r: id });
+    save();
+    close();
+    ETAB = 'plan';
+    EWEEK = Math.max(0, Math.round(diff(wk(today()), wk(d)) / 7));
+    render();
+    toast(`${dayLbl(d)} geplant`);
   },
   rtoday(el) {
     const d = today(),
