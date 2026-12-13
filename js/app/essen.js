@@ -16,6 +16,8 @@ const TAGS = [
   ['gluten', 'Gluten', '🌾'],
   ['nuss', 'Nüsse', '🥜'],
 ];
+// Filter „Pizza“ (Pizzaofen): nach Namen, damit auch eigene/importierte Rezepte passen
+const PIZZA = /pizza|calzone|flammkuchen|focaccia/;
 const tagE = t => (TAGS.find(x => x[0] === t) || [])[2] || '';
 /* Rezeptsuche: Wortteile überall, ohne Gross/klein und Akzente („rosti“ findet „Rösti“).
    Mehrere Wörter müssen alle vorkommen. Ab 3 Zeichen zählen auch Zutaten, Merkmale und Region. */
@@ -330,7 +332,9 @@ const essRez = () => {
                 ? mem().some(m => rateOf(r, m.id) > 0)
                 : RFIL === 'saison'
                   ? (r.season || []).includes(curSeason())
-                  : r.tags.includes(RFIL))),
+                  : RFIL === 'pizza'
+                    ? PIZZA.test(fold(r.name))
+                    : r.tags.includes(RFIL))),
     ),
     L = base
       .filter(r => !RREG || r.region === RREG)
@@ -353,6 +357,7 @@ const essRez = () => {
     ['fav', '❤️ Favoriten'],
     ['fit', '♥ Gesund'],
     ['fast', '⏱ Schnell'],
+    ['pizza', '🍕 Pizza'],
     ['veggie', '🥦 Veggie'],
     ['huhn', '🐔 Hähnchen'],
     ['rind', '🐄 Rind'],
