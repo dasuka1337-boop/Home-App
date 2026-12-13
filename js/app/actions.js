@@ -38,7 +38,14 @@ const A = {
   more() {
     openSheet(
       'Einstellungen',
-      `<div class="day" style="margin-top:0">Personen</div><p class="mut">Du bist <b>${esc(who() || 'noch niemand')}</b>. Im Haushalt: ${(S.members || []).map(m => esc(m.name) + ' (' + esc(ROLES[m.role] || m.role) + ')').join(', ')}</p><button class="btn w" data-a="whoami">Person wechseln</button>${shareHtml()}${pushHtml()}${claudeHtml()}${hiddenTiles()}<div class="day">Darstellung</div><div class="seg2">${[
+      `<div class="day" style="margin-top:0">Personen</div><p class="mut">Du bist <b>${esc(who() || 'noch niemand')}</b>. Im Haushalt: ${(S.members || []).map(m => esc(m.name) + ' (' + esc(ROLES[m.role] || m.role) + ')').join(', ')}</p><button class="btn w" data-a="whoami">Person wechseln</button>${mem()
+        .map(
+          m =>
+            `<button class="btn w" data-a="prefs" data-id="${esc(m.id)}" style="margin-top:8px">🍽 Essensvorlieben ${esc(m.name)}</button>`,
+        )
+        .join(
+          '',
+        )}${shareHtml()}${pushHtml()}${claudeHtml()}${hiddenTiles()}<div class="day">Darstellung</div><div class="seg2">${[
         ['auto', 'Auto'],
         ['light', 'Hell'],
         ['dark', 'Dunkel'],

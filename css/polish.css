@@ -808,6 +808,12 @@ input[type='range'] {
   margin: 0;
   padding: 0;
 }
+.chip.nogo {
+  background: light-dark(#a33, #8c2a2a);
+  color: #fff;
+  border-color: transparent;
+  font-weight: 700;
+}
 .chip.no {
   background: light-dark(#fbe3e3, #3a1c1c);
   color: light-dark(#a33, #f19a9a);
@@ -881,6 +887,15 @@ input[type='range'] {
 }
 .ing li:first-child {
   border-top: 0;
+}
+.ing li.swap s {
+  text-decoration-color: var(--accink);
+}
+.ing li.swap small {
+  display: block;
+  font-size: 12px;
+  color: var(--accink);
+  text-decoration: none;
 }
 .rpick.sel {
   color: var(--ok);

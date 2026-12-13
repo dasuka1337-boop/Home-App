@@ -123,6 +123,11 @@ const ingHit = (r, w) => {
   const x = ingRx(w);
   return (r.ing || []).some(s => x.test(splitIng(s).n));
 };
+// Abgewählte Zutaten einer Person, die im Rezept vorkommen
+const swapsOf = (r, m) => (m && m.noi ? m.noi.filter(w => ingHit(r, w)) : []);
+const ingL = w => (INGS.find(x => x[0] === w) || [0, w])[1];
+/* Passt ein Rezept? Abgewählte Fleischsorten, Merkmale und No-Go-Zutaten blenden es aus. Bei Zutaten
+   „lieber nicht“ reicht es, eine wegzulassen oder zu ersetzen (wird im Rezept markiert); ab zwei ausblenden. */
 const okFor = (r, ids) =>
   ids.every(id => {
     const m = mem().find(x => x.id === id);
@@ -130,9 +135,12 @@ const okFor = (r, ids) =>
       !m ||
       (rateOf(r, id) >= 0 &&
         !(r.tags || []).some(t => (m.no || []).includes(t)) &&
-        !(m.noi || []).some(w => ingHit(r, w)))
+        !(m.nog || []).some(w => ingHit(r, w)) &&
+        swapsOf(r, m).length < 2)
     );
   });
+// Personen, die bei diesem Rezept eine Zutat weglassen oder ersetzen
+const swapNote = (r, ids) => ids.map(id => mem().find(x => x.id === id)).filter(m => m && swapsOf(r, m).length);
 const rec = id => (S.recipes || []).find(r => r.id === id);
 const away = (d, m) => (S.away || []).some(a => a.date === d && a.m === m);
 const rawMeal = (d, w) => (S.meals || []).find(x => x.date === d && x.who === w);
@@ -328,25 +336,36 @@ const essRez = () => {
     ).join('') || `<section class="card">${empty('Keine passenden Rezepte', 'meal')}</section>`
   }</div>`;
 };
-const essPref = () =>
-  mem()
-    .map(m => {
-      const own = (m.noi || []).filter(w => !INGS.some(x => x[0] === w));
-      return `<section class="card"><div class="hd"><h3>${av(m.id)} ${esc(m.name)} möchte nicht …</h3></div><div class="day" style="margin-top:4px">Fleisch, Fisch & Sonstiges</div><div class="chips wrap">${TAGS.map(t => `<button class="chip sm ${(m.no || []).includes(t[0]) ? 'no' : ''}" data-a="pref" data-m="${m.id}" data-id="${t[0]}">${t[2]} ${t[1]}</button>`).join('')}</div>
-<div class="day">Gemüse & Zutaten</div><div class="chips wrap">${INGS.map(t => `<button class="chip sm ${(m.noi || []).includes(t[0]) ? 'no' : ''}" data-a="prefi" data-m="${m.id}" data-id="${t[0]}">${t[1]}</button>`).join('')}${own.map(w => `<button class="chip sm no" data-a="prefi" data-m="${m.id}" data-id="${esc(w)}">${esc(w)} ✕</button>`).join('')}</div>
+const prefHtml = m => {
+  const noi = m.noi || [],
+    nog = m.nog || [],
+    own = noi.concat(nog).filter(w => !INGS.some(x => x[0] === w)),
+    st = w => (nog.includes(w) ? ' nogo' : noi.includes(w) ? ' no' : ''),
+    lb = (w, l) => (nog.includes(w) ? '🚫 ' : '') + esc(l);
+  return `<p class="mut" style="margin-top:0">Was ${esc(m.name)} nicht isst. Gilt auch für Rezepte „für beide“.</p><div class="day" style="margin-top:4px">Fleisch, Fisch & Sonstiges</div><div class="chips wrap">${TAGS.map(t => `<button class="chip sm ${(m.no || []).includes(t[0]) ? 'no' : ''}" data-a="pref" data-m="${m.id}" data-id="${t[0]}">${t[2]} ${t[1]}</button>`).join('')}</div>
+<div class="day">Gemüse & Zutaten</div><div class="chips wrap">${INGS.map(t => `<button class="chip sm${st(t[0])}" data-a="prefi" data-m="${m.id}" data-id="${t[0]}">${lb(t[0], t[1])}</button>`).join('')}${own.map(w => `<button class="chip sm${st(w)}" data-a="prefi" data-m="${m.id}" data-id="${esc(w)}">${lb(w, w)}${nog.includes(w) ? ' ✕' : ''}</button>`).join('')}</div>
 <div class="row" style="gap:8px;margin-top:10px"><input class="srch" style="margin:0" id="noi-${m.id}" type="text" maxlength="30" placeholder="Andere Zutat, z. B. Rosinen" autocomplete="off"><button class="btn" data-a="prefadd" data-m="${m.id}">Hinzufügen</button></div>
-<p class="mut">Durchgestrichen = Rezepte damit werden für ${esc(m.name)} ausgeblendet.</p></section>`;
-    })
-    .join('') +
-  `<p class="mut" style="text-align:center">Rezepte für „beide“ berücksichtigen die Vorlieben von allen.</p>`;
+<p class="mut">Zutaten antippen: 1× <span class="chip sm no">lieber nicht</span> – kommt eine vor, wird sie im Rezept zum Weglassen oder Ersetzen markiert, ab zwei wird das Rezept ausgeblendet. 2× <span class="chip sm nogo">🚫 No-Go</span> – Rezepte damit werden immer ausgeblendet. 3× zurück.</p>
+<p class="mut">Fleisch, Fisch & Sonstiges: Rezepte damit werden ausgeblendet.</p>
+<button class="btn w" data-a="more" style="margin-top:6px">Fertig</button>`;
+};
+const prefSheet = id => {
+  const m = mem().find(x => x.id === id);
+  if (m) openSheet(`🍽 Essensvorlieben · ${m.name}`, `<div id="prefs" data-m="${esc(m.id)}">${prefHtml(m)}</div>`, 1);
+};
+// nach einer Änderung: Blatt neu füllen (Scrollposition bleibt), Seite dahinter neu aufbauen
+const prefRe = m => {
+  const b = $('#prefs');
+  if (b && b.dataset.m === m.id) b.innerHTML = prefHtml(m);
+  render();
+};
 const essen = () =>
   `<div class="seg2">${[
     ['plan', 'Plan'],
     ['rez', 'Rezepte'],
-    ['pref', 'Vorlieben'],
   ]
     .map(t => `<button aria-pressed="${ETAB === t[0]}" data-a="etab" data-id="${t[0]}">${t[1]}</button>`)
-    .join('')}</div>` + (ETAB === 'rez' ? essRez() : ETAB === 'pref' ? essPref() : essPlan());
+    .join('')}</div>` + (ETAB === 'rez' ? essRez() : essPlan());
 const mealSheet = (d, w) => {
   const isAll = w === 'all',
     m = mem().find(x => x.id === w),
@@ -426,7 +445,7 @@ const cands = (d, w, n, seed, skip) => {
         !(skip && skip.has(r.id)) &&
         okFor(r, ids),
     )
-    .map(r => [scoreR(r, ids, ctx, R), r])
+    .map(r => [scoreR(r, ids, ctx, R) - 12 * swapNote(r, ids).length, r])
     .sort((a, b) => b[0] - a[0])
     .map(x => x[1])
     .reduce((o, r, i, L) => {
@@ -522,11 +541,17 @@ const setMeal = (d, w, o) => {
 let RSV = { id: '', n: 2 };
 const SCALE_RE = /(\d+(?:[.,]\d+)?)\s?(kg|g|ml|dl|l|EL|TL)\b/g;
 const ingHtml = r => {
-  const f = RSV.n / servOf(r);
+  const f = RSV.n / servOf(r),
+    sw = mem()
+      .filter(m => okFor(r, [m.id]))
+      .flatMap(m => swapsOf(r, m).map(w => [m, ingRx(w)]));
   return (r.ing || [])
     .map(s => {
-      const g = splitIng(scaleIng(s, f));
-      return `<li><span>${esc(g.n)}</span><span class="mut">${esc(g.q)}</span></li>`;
+      const g = splitIng(scaleIng(s, f)),
+        who = sw.filter(x => x[1].test(splitIng(s).n)).map(x => x[0].name);
+      return who.length
+        ? `<li class="swap"><span><s>${esc(g.n)}</s><small>Für ${esc(who.join(' & '))}: weglassen oder ersetzen</small></span><span class="mut">${esc(g.q)}</span></li>`
+        : `<li><span>${esc(g.n)}</span><span class="mut">${esc(g.q)}</span></li>`;
     })
     .join('');
 };
@@ -583,7 +608,7 @@ const recSheet = (id, people) => {
       )}<p class="mut">${esc(regL(r.region))} · ${(r.season || []).length ? 'Saison: ' + r.season.map(k => SEAS[k]).join(', ') : 'ganzjährig'}</p><p class="mut">Passt für: ${
       mem()
         .filter(m => okFor(r, [m.id]))
-        .map(m => esc(m.name))
+        .map(m => esc(m.name) + (swapsOf(r, m).length ? ` (ohne ${esc(swapsOf(r, m).map(ingL).join(', '))})` : ''))
         .join(', ') || 'niemanden'
     }</p>
 <div class="psv"><span class="grow"><b>🍳 Kochmodus</b><small class="mut">Bildschirm bleibt an, solange das Rezept offen ist</small></span>${sw(false, 'cook', r.id, 'Kochmodus: Bildschirm bleibt an')}</div>
@@ -735,6 +760,9 @@ const EA = {
       else location.hash = '#essen';
     });
   },
+  prefs(el) {
+    prefSheet(el.dataset.id);
+  },
   etab(el) {
     ETAB = el.dataset.id;
     render();
@@ -836,7 +864,7 @@ const EA = {
     const t = el.dataset.id;
     m.no = m.no.includes(t) ? m.no.filter(x => x !== t) : m.no.concat(t);
     save();
-    render();
+    prefRe(m);
   },
   eshop() {
     if (!S.lists.length) return toast('Erst eine Einkaufsliste anlegen');
@@ -1013,10 +1041,15 @@ const EA = {
   prefi(el) {
     const m = mem().find(x => x.id === el.dataset.m),
       w = el.dataset.id;
-    m.noi = m.noi || [];
-    m.noi = m.noi.includes(w) ? m.noi.filter(x => x !== w) : m.noi.concat(w);
+    // nichts → lieber nicht → No-Go → nichts
+    const soft = (m.noi || []).includes(w),
+      hard = (m.nog || []).includes(w);
+    m.noi = (m.noi || []).filter(x => x !== w);
+    m.nog = (m.nog || []).filter(x => x !== w);
+    if (!soft && !hard) m.noi.push(w);
+    else if (soft) m.nog.push(w);
     save();
-    render();
+    prefRe(m);
   },
   prefadd(el) {
     const m = mem().find(x => x.id === el.dataset.m),
@@ -1024,9 +1057,9 @@ const EA = {
       w = (i.value || '').trim();
     if (!w) return;
     m.noi = m.noi || [];
-    if (!m.noi.some(x => x.toLowerCase() === w.toLowerCase())) m.noi.push(w);
+    if (!m.noi.concat(m.nog || []).some(x => x.toLowerCase() === w.toLowerCase())) m.noi.push(w);
     save();
-    render();
-    toast('„' + w + '“ wird bei ' + m.name + ' ausgeblendet');
+    prefRe(m);
+    toast('„' + w + '“ ist für ' + m.name + ' abgewählt');
   },
 };
