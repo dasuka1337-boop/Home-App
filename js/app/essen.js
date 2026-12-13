@@ -76,7 +76,7 @@ const rateOf = (r, id) => (r.rate || {})[id] | 0;
 let RREG = '';
 let ETAB = 'plan',
   EWEEK = 0,
-  RFOR = 'all',
+  RFOR = 'any',
   RQ = '',
   RFIL = '';
 const mem = () => S.members || [];
@@ -280,11 +280,11 @@ const essRez = () => {
       .filter(x => x.h)
       .sort((a, b) => b.h - a.h || b.r.health - a.r.health)
       .map(x => x.r);
-  return `<div class="chips">${[['all', 'Für beide']]
-    .concat(
-      mem().map(m => [m.id, 'Für ' + m.name]),
-      [['any', 'Alle Rezepte']],
-    )
+  return `<div class="chips">${[
+    ['any', 'Alle Rezepte'],
+    ['all', 'Für beide'],
+  ]
+    .concat(mem().map(m => [m.id, 'Für ' + m.name]))
     .map(
       c => `<button class="chip" aria-pressed="${RFOR === c[0]}" data-a="rfor" data-id="${c[0]}">${esc(c[1])}</button>`,
     )
