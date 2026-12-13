@@ -10,6 +10,9 @@ const hap = k => {
 const HK = {
   rsv: 'select',
   cook: 'select',
+  rpd: 'select',
+  rpw: 'select',
+  rpgo: 'success',
   tas: 'select',
   tick: 'medium',
   task: 'medium',
