@@ -36,6 +36,25 @@ const evs = (days = 90) => {
   });
   return out.sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
 };
+/* Vergangene Einzeltermine: die letzten 30 Tage aufklappbar unter der Liste (neueste zuerst).
+   Serien tauchen hier nicht auf – sie zeigen immer den nächsten Termin. */
+let PAST = false;
+const pastEvs = () => {
+  const t = today(),
+    from = addD(t, -30);
+  return S.events
+    .filter(e => !e.rep && e.date < t && e.date >= from)
+    .sort((a, b) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')));
+};
+// Aufräumen: Einzeltermine, die über ein Jahr zurückliegen, werden gelöscht (nach dem Sync, auf allen Geräten gleich)
+const pruneEv = () => {
+  const lim = addD(today(), -365),
+    n = S.events.length;
+  S.events = S.events.filter(e => e.rep || !e.date || e.date >= lim);
+  return S.events.length !== n;
+};
+const evRow = (e, past) =>
+  `<div class="it${past ? ' past' : ''}"><div class="grow ed"${edA('event', e.id)}><b>${esc(e.title)}</b><div class="mut">${past ? esc(fmtD(e.date)) + ' · ' : ''}${e.time ? esc(e.time) + ' Uhr' : 'ganztägig'}${e.rep ? ' · ↻ ' + REP[e.rep] : ''}${e.for && mName(e.for) ? ' · für ' + esc(mName(e.for)) : ''}${!past && remLbl(e) ? ' · ' + remLbl(e) : ''}${e.note ? ' · ' + esc(e.note) : ''}${e.by ? ' · ' + esc(e.by) : ''}</div></div>${delb('delev', e.id, e.title + (e.rep ? ' (Serie)' : ''))}</div>`;
 const modules = [
   {
     id: 'uebersicht',
@@ -80,21 +99,24 @@ ${dn.length ? `<button class="btn w" data-a="clear">${ic('chk')}Erledigte lösch
     add: 'event',
     render() {
       const l = evs(),
-        days = [...new Set(l.map(e => e.date))];
-      return days.length
-        ? days
-            .map(
-              d =>
-                `<div class="day">${esc(dayLbl(d))}</div><section class="card">${l
-                  .filter(e => e.date === d)
-                  .map(
-                    e =>
-                      `<div class="it"><div class="grow ed"${edA('event', e.id)}><b>${esc(e.title)}</b><div class="mut">${e.time ? esc(e.time) + ' Uhr' : 'ganztägig'}${e.rep ? ' · ↻ ' + REP[e.rep] : ''}${e.for && mName(e.for) ? ' · für ' + esc(mName(e.for)) : ''}${remLbl(e) ? ' · ' + remLbl(e) : ''}${e.note ? ' · ' + esc(e.note) : ''}${e.by ? ' · ' + esc(e.by) : ''}</div></div>${delb('delev', e.id, e.title + (e.rep ? ' (Serie)' : ''))}</div>`,
-                  )
-                  .join('')}</section>`,
-            )
-            .join('')
-        : `<section class="card">${empty('Keine anstehenden Termine', 'cal', 'Termin eintragen')}</section>`;
+        days = [...new Set(l.map(e => e.date))],
+        pa = pastEvs();
+      return (
+        (days.length
+          ? days
+              .map(
+                d =>
+                  `<div class="day">${esc(dayLbl(d))}</div><section class="card">${l
+                    .filter(e => e.date === d)
+                    .map(e => evRow(e))
+                    .join('')}</section>`,
+              )
+              .join('')
+          : `<section class="card">${empty('Keine anstehenden Termine', 'cal', 'Termin eintragen')}</section>`) +
+        (pa.length
+          ? `<button class="btn w ghost pastb" data-a="pastt" aria-expanded="${PAST}">${PAST ? '▾' : '▸'} Vergangene (${pa.length})</button>${PAST ? `<p class="mut pasth">Letzte 30 Tage. Ältere Termine werden nach einem Jahr automatisch gelöscht.</p><section class="card">${pa.map(e => evRow(e, 1)).join('')}</section>` : ''}`
+          : '')
+      );
     },
   },
   {

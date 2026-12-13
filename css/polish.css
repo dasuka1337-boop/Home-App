@@ -1780,3 +1780,14 @@ a.btn {
   outline: 0;
   border-color: var(--g2);
 }
+
+/* Vergangene Termine */
+.pastb {
+  margin-top: 14px;
+}
+.pasth {
+  margin: 8px 4px 6px;
+}
+.it.past .grow {
+  opacity: 0.65;
+}
