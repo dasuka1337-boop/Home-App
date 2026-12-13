@@ -70,8 +70,20 @@ const validTz = z => {
 };
 
 // ---- Firebase ----
+// Firebase ist selten kurz nicht erreichbar (z. B. Verbindungs-Timeout): bis zu 3 Versuche mit kurzer Pause
+const fetchRetry = async (url, opt, n = 3) => {
+  for (let i = 1; ; i++) {
+    try {
+      return await fetch(url, { ...opt, signal: AbortSignal.timeout(15000) });
+    } catch (e) {
+      if (i >= n) throw e;
+      console.log(`Firebase nicht erreichbar (${e.cause?.code || e.name}), Versuch ${i + 1} …`);
+      await new Promise(r => setTimeout(r, 3000 * i));
+    }
+  }
+};
 const get = async p => {
-  const r = await fetch(BASE + p + '.json');
+  const r = await fetchRetry(BASE + p + '.json');
   if (!r.ok) throw new Error('GET ' + p + ' ' + r.status);
   return r.json();
 };
@@ -327,7 +339,7 @@ for (const id of gone) log['../push/' + id] = null;
 if (!DRY && Object.keys(log).length) {
   const body = {};
   for (const [k, v] of Object.entries(log)) body[k.startsWith('../') ? k.slice(3) : 'pushlog/' + k] = v;
-  const r = await fetch(BASE + '.json', { method: 'PATCH', body: JSON.stringify(body) });
+  const r = await fetchRetry(BASE + '.json', { method: 'PATCH', body: JSON.stringify(body) });
   if (!r.ok) console.log('Protokoll konnte nicht gespeichert werden:', r.status);
 }
 console.log(`${[...info].join(', ')} · ${subs.length} Handy(s) · ${todoN} neue Erinnerung(en)`);
