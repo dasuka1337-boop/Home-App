@@ -106,6 +106,23 @@ const voted = () => {
 };
 const fmtD = d => (d ? new Date(d + 'T12:00').toLocaleDateString('de-DE', { day: 'numeric', month: 'short' }) : '');
 /* ---- Formulare ---- */
+// Erinnerung pro Termin: '' = wie in den Erinnerungs-Einstellungen des Handys, 'off' = keine, sonst Minuten vorher
+const REM = [
+  ['', 'Standard (wie eingestellt)'],
+  ['off', 'Keine Erinnerung'],
+  ['15', '15 Min. vorher', '15 Min.'],
+  ['30', '30 Min. vorher', '30 Min.'],
+  ['60', '1 Std. vorher', '1 Std.'],
+  ['120', '2 Std. vorher', '2 Std.'],
+  ['240', '4 Std. vorher', '4 Std.'],
+  ['1440', '1 Tag vorher', '1 Tag'],
+  ['2880', '2 Tage vorher', '2 Tage'],
+  ['10080', '1 Woche vorher', '1 Woche'],
+];
+const remLbl = e => {
+  const r = e.rem && REM.find(x => x[0] === e.rem);
+  return !r ? '' : r[0] === 'off' ? '🔕' : '🔔 ' + r[2] + ' vorher';
+};
 const F = {
   item: {
     t: 'Artikel hinzufügen',
@@ -150,6 +167,8 @@ const F = {
           ['y', 'jährlich'],
         ],
       ],
+      ['for', 'Für wen', 'select', '', 0, () => [['', 'Alle']].concat((S.members || []).map(m => [m.id, m.name]))],
+      ['rem', 'Erinnerung', 'select', '', 0, () => REM.map(r => [r[0], r[1]])],
       ['note', 'Notiz (optional)', 'text', ''],
     ],
     e: {
@@ -158,7 +177,15 @@ const F = {
       hint: e => (e.rep ? 'Serientermin: Änderungen gelten für alle Termine der Serie.' : ''),
     },
     ok: d => {
-      const o = { title: d.title.trim(), date: d.date, time: d.time, rep: d.rep || '', note: d.note.trim() },
+      const o = {
+          title: d.title.trim(),
+          date: d.date,
+          time: d.time,
+          rep: d.rep || '',
+          rem: d.rem || '',
+          for: d.for || '',
+          note: d.note.trim(),
+        },
         e = d.id && S.events.find(x => x.id === d.id);
       if (e) {
         Object.assign(e, o);

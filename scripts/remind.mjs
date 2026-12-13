@@ -179,9 +179,11 @@ function dueFor(s, tz) {
     return d === day;
   };
   const names = Object.fromEntries(S.members.map(m => [m.id, m.name]));
+  // Termin „für“ eine Person: nur deren Handys (Handys ohne Person bekommen alles)
+  const mine = e => !e.for || !s.member || e.for === s.member;
   const evList = day =>
     S.events
-      .filter(e => occursOn(e, day))
+      .filter(e => mine(e) && occursOn(e, day))
       .sort((a, b) => (a.time || '99').localeCompare(b.time || '99'))
       .map(e => (e.time ? e.time + ' ' : '') + e.title);
   const myTasks = () => {
@@ -190,33 +192,43 @@ function dueFor(s, tz) {
     return open.map(t => (names[t.as] ? names[t.as] + ': ' : '') + t.title);
   };
 
-  // 1) Termine: zur gewählten Vorlaufzeit. Kam die Zeit schon (z. B. Ruhezeit), nur die nächstliegende – keine Flut.
-  if (P.ev && P.lead.length)
+  // 1) Termine: zur Vorlaufzeit des Termins (falls dort festgelegt), sonst zur Vorlaufzeit des Handys.
+  //    Kam die Zeit schon (z. B. Ruhezeit), nur die nächstliegende – keine Flut.
+  //    Ganztägige Termine nur mit eigener Erinnerung, dann ab der Uhrzeit der Tagesübersicht gerechnet.
+  const WD = day =>
+    D(day).toLocaleDateString('de-CH', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' });
+  if (P.ev)
     for (const e of S.events) {
-      const t = hm(e.time);
-      if (t == null) continue;
-      for (const [day, off] of [
-        [TODAY, 0],
-        [TOMORROW, 1440],
-      ]) {
-        const at = off + t;
+      if (!mine(e) || e.rem === 'off') continue;
+      const own = +e.rem > 0 ? [Math.min(+e.rem, 10080)] : null,
+        lead = own || P.lead,
+        t = e.time ? hm(e.time) : own ? (hm(P.amT) ?? 420) : null;
+      if (t == null || !lead.length) continue;
+      const maxD = Math.ceil(Math.max(...lead) / 1440);
+      for (let off = 0; off <= maxD; off++) {
+        const day = addD(TODAY, off),
+          at = off * 1440 + t;
         if (at <= MIN || !occursOn(e, day)) continue;
-        // „Am Vortag“ nur für morgige Termine
-        const L = P.lead.filter(l => at - l <= MIN && (l < 1440 || off)).sort((a, b) => a - b)[0];
+        // ohne eigene Erinnerung: „Am Vortag“ (1440) nur für morgige Termine
+        const L = lead.filter(l => at - l <= MIN && (own || l < 1440 || off)).sort((a, b) => a - b)[0];
         if (!L) continue;
-        const inMin = at - MIN;
+        const inMin = at - MIN,
+          when = off === 0 ? 'Heute' : off === 1 ? 'Morgen' : WD(day);
         msgs.push({
           key: `ev-${e.id}-${day}-${L}`,
           old: L === 60 ? `ev-${e.id}-${day}-${z}` : '',
-          title:
-            (inMin >= 720 ? (day === TOMORROW ? 'Morgen' : 'Heute') + ' um ' : 'Um ') + `${e.time} Uhr: ${e.title}`,
+          title: !e.time
+            ? `${when}: ${e.title}`
+            : (inMin >= 720 || off > 1 ? when + ' um ' : 'Um ') + `${e.time} Uhr: ${e.title}`,
           body:
             e.note ||
-            (inMin >= 720
-              ? 'Termin'
-              : inMin >= 90
-                ? `In etwa ${Math.round(inMin / 60)} Stunden`
-                : `In ${inMin} Minuten`),
+            (!e.time
+              ? 'Ganztägig'
+              : inMin >= 720
+                ? 'Termin'
+                : inMin >= 90
+                  ? `In etwa ${Math.round(inMin / 60)} Stunden`
+                  : `In ${inMin} Minuten`),
           url: './#termine',
           tag: 'ev-' + e.id,
         });

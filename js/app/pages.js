@@ -89,7 +89,7 @@ ${dn.length ? `<button class="btn w" data-a="clear">${ic('chk')}Erledigte lösch
                   .filter(e => e.date === d)
                   .map(
                     e =>
-                      `<div class="it"><div class="grow ed"${edA('event', e.id)}><b>${esc(e.title)}</b><div class="mut">${e.time ? esc(e.time) + ' Uhr' : 'ganztägig'}${e.rep ? ' · ↻ ' + REP[e.rep] : ''}${e.note ? ' · ' + esc(e.note) : ''}${e.by ? ' · ' + esc(e.by) : ''}</div></div>${delb('delev', e.id, e.title + (e.rep ? ' (Serie)' : ''))}</div>`,
+                      `<div class="it"><div class="grow ed"${edA('event', e.id)}><b>${esc(e.title)}</b><div class="mut">${e.time ? esc(e.time) + ' Uhr' : 'ganztägig'}${e.rep ? ' · ↻ ' + REP[e.rep] : ''}${e.for && mName(e.for) ? ' · für ' + esc(mName(e.for)) : ''}${remLbl(e) ? ' · ' + remLbl(e) : ''}${e.note ? ' · ' + esc(e.note) : ''}${e.by ? ' · ' + esc(e.by) : ''}</div></div>${delb('delev', e.id, e.title + (e.rep ? ' (Serie)' : ''))}</div>`,
                   )
                   .join('')}</section>`,
             )
