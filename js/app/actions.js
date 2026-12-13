@@ -25,6 +25,12 @@ const A = {
   qa(el) {
     form(el.dataset.id);
   },
+  edit(el) {
+    const k = el.dataset.k,
+      o = (S[EDC[k]] || []).find(x => x.id === el.dataset.id);
+    if (o) form(k, o);
+    else render();
+  },
   close,
   undo() {
     toast.u && toast.u();
@@ -113,12 +119,15 @@ const A = {
     del(() => (S.items = S.items.filter(i => i.list !== S.cur || !i.done)), 'Erledigte gelöscht');
   },
   delev(el) {
+    if (!$('#sh').hidden) close();
     del(() => (S.events = S.events.filter(i => i.id !== el.dataset.id)));
   },
   delm(el) {
+    if (!$('#sh').hidden) close();
     del(() => (S.maint = S.maint.filter(i => i.id !== el.dataset.id)));
   },
   delp(el) {
+    if (!$('#sh').hidden) close();
     del(() => (S.plants = S.plants.filter(i => i.id !== el.dataset.id)));
   },
   vote(el) {
@@ -165,6 +174,7 @@ const A = {
     else prompt('Kopieren:', t);
   },
   delt(el) {
+    if (!$('#sh').hidden) close();
     del(() => (S.tasks = S.tasks.filter(i => i.id !== el.dataset.id)));
   },
   donem(el) {

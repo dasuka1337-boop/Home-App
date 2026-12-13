@@ -2,6 +2,8 @@
    Teil der App (js/app/*.js). Alle Dateien teilen sich einen gemeinsamen Gültigkeitsbereich und
    werden in index.html in fester Reihenfolge geladen. */
 /* ---- Module ---- */
+// Antippen eines Eintrags öffnet „Bearbeiten“
+const edA = (k, id) => ` data-a="edit" data-k="${k}" data-id="${id}" role="button" tabindex="0"`;
 const REP = { w: 'wöchentlich', '2w': 'alle 2 Wochen', m: 'monatlich', y: 'jährlich' };
 /* k-tes Vorkommen eines Serientermins – immer vom Startdatum aus, damit nichts „wandert“ */
 const occ = (d, r, k) =>
@@ -87,7 +89,7 @@ ${dn.length ? `<button class="btn w" data-a="clear">${ic('chk')}Erledigte lösch
                   .filter(e => e.date === d)
                   .map(
                     e =>
-                      `<div class="it"><div class="grow"><b>${esc(e.title)}</b><div class="mut">${e.time ? esc(e.time) + ' Uhr' : 'ganztägig'}${e.rep ? ' · ↻ ' + REP[e.rep] : ''}${e.note ? ' · ' + esc(e.note) : ''}${e.by ? ' · ' + esc(e.by) : ''}</div></div>${delb('delev', e.id, e.title + (e.rep ? ' (Serie)' : ''))}</div>`,
+                      `<div class="it"><div class="grow ed"${edA('event', e.id)}><b>${esc(e.title)}</b><div class="mut">${e.time ? esc(e.time) + ' Uhr' : 'ganztägig'}${e.rep ? ' · ↻ ' + REP[e.rep] : ''}${e.note ? ' · ' + esc(e.note) : ''}${e.by ? ' · ' + esc(e.by) : ''}</div></div>${delb('delev', e.id, e.title + (e.rep ? ' (Serie)' : ''))}</div>`,
                   )
                   .join('')}</section>`,
             )
@@ -107,7 +109,7 @@ ${dn.length ? `<button class="btn w" data-a="clear">${ic('chk')}Erledigte lösch
           .map(m => {
             const n = left(m),
               d = n <= 0;
-            return `<section class="card ${d ? 'due' : ''}"><div class="row"><h3 class="grow">${esc(m.title)}</h3>${delb('delm', m.id, m.title)}</div>
+            return `<section class="card ${d ? 'due' : ''}"><div class="row"><h3 class="grow ed"${edA('maint', m.id)}>${esc(m.title)}</h3>${delb('delm', m.id, m.title)}</div>
 <span class="badge ${d ? 'd' : ''}">${lbl(n)}</span><div class="bar ${d ? 'd' : ''}" role="progressbar" aria-valuenow="${pct(m)}" aria-valuemin="0" aria-valuemax="100" aria-label="Intervall"><i style="width:${pct(m)}%"></i></div>
 <div class="row"><span class="mut grow">alle ${m.days} Tage · zuletzt ${ago(m.last)}${m.lastBy ? ' von ' + esc(m.lastBy) : ''}</span><button class="btn ${d ? 'a' : 'p'}" data-a="donem" data-id="${m.id}">Erledigt</button></div></section>`;
           })
@@ -127,7 +129,7 @@ ${dn.length ? `<button class="btn w" data-a="clear">${ic('chk')}Erledigte lösch
           .map(p => {
             const n = left(p),
               d = n <= 0;
-            return `<section class="card ${d ? 'due' : ''}"><div class="row"><div class="grow"><h3>${esc(p.name)}</h3><div class="mut">${esc(p.room)}</div></div>${delb('delp', p.id, p.name)}</div>
+            return `<section class="card ${d ? 'due' : ''}"><div class="row"><div class="grow ed"${edA('plant', p.id)}><h3>${esc(p.name)}</h3><div class="mut">${esc(p.room)}</div></div>${delb('delp', p.id, p.name)}</div>
 <span class="badge ${d ? 'd' : ''}">${n < 0 ? `seit ${-n} ${-n == 1 ? 'Tag' : 'Tagen'} durstig` : n === 0 ? 'heute gießen' : `gießen in ${n} ${n == 1 ? 'Tag' : 'Tagen'}`}</span><div class="bar ${d ? 'd' : ''}"><i style="width:${pct(p)}%"></i></div>
 <div class="row"><span class="mut grow">alle ${p.days} Tage · zuletzt ${ago(p.last)}${p.lastBy ? ' von ' + esc(p.lastBy) : ''}</span><button class="btn ${d ? 'a' : 'p'}" data-a="water" data-id="${p.id}">${ic('drop')}Gegossen</button></div></section>`;
           })
@@ -175,7 +177,7 @@ ${dn.length ? `<button class="btn w" data-a="clear">${ic('chk')}Erledigte lösch
             .map(f => {
               const l = S.tasks.filter(t => t.freq === f);
               return l.length
-                ? `<div class="day">${FQ[f]}</div><section class="card">${l.map(t => `<div class="it ${isDone(t) ? 'done' : ''}">${chk(isDone(t), 'task', t.id, t.title)}<div class="grow">${esc(t.title)}${isDone(t) ? von(t.doneBy, 'erledigt von ') + (t.rot && mName(t.as) ? `<div class="mut by">als Nächstes: ${esc(mName(t.as))}</div>` : '') : `<button class="by asb" data-a="tas" data-id="${t.id}" aria-label="Zuständigkeit ändern">${asLbl(t)}</button>`}</div>${delb('delt', t.id, t.title)}</div>`).join('')}</section>`
+                ? `<div class="day">${FQ[f]}</div><section class="card">${l.map(t => `<div class="it ${isDone(t) ? 'done' : ''}">${chk(isDone(t), 'task', t.id, t.title)}<div class="grow"><span class="ed"${edA('task', t.id)}>${esc(t.title)}</span>${isDone(t) ? von(t.doneBy, 'erledigt von ') + (t.rot && mName(t.as) ? `<div class="mut by">als Nächstes: ${esc(mName(t.as))}</div>` : '') : `<button class="by asb" data-a="tas" data-id="${t.id}" aria-label="Zuständigkeit ändern">${asLbl(t)}</button>`}</div>${delb('delt', t.id, t.title)}</div>`).join('')}</section>`
                 : '';
             })
             .join('') || `<section class="card">${empty('Keine Aufgaben', 'list', 'Aufgabe hinzufügen')}</section>`
