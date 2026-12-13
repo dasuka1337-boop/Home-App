@@ -21,27 +21,30 @@ const cSet = o => {
   } catch (e) {}
 };
 const cKey = () => cGet().key || '';
-const fmtUsd = x => (x < 0.01 ? 'unter 0,01 $' : x.toFixed(2).replace('.', ',') + ' $');
+// „ca. 0,3 US-Cent“, „ca. 4 US-Cent“, „ca. 1,25 $“
+const fmtUsd = x => {
+  const c = x * 100,
+    n = c < 10 ? +c.toFixed(1) : Math.round(c);
+  if (c < 0.1) return 'unter 0,1 US-Cent';
+  return c < 100 ? `ca. ${String(n).replace('.', ',')} US-Cent` : `ca. ${x.toFixed(2).replace('.', ',')} $`;
+};
 const cUse = x => {
   if (!(x > 0)) return;
   const u = cGet().use || { n: 0, usd: 0 };
   cSet({ use: { n: u.n + 1, usd: u.usd + x } });
 };
-// Kosten einer Antwort in Dollar (Claude Opus 5.5: 4 $ / 20 $ pro Million Token Eingabe / Ausgabe).
-// usage.iterations zählt jeden Versuch einzeln, auch wenn ein anderes Modell übernommen hat.
+// Kosten einer Antwort in Dollar. Claude Haiku 5.5 pro Million Token: 0,10 $ Eingabe / 0,50 $ Ausgabe,
+// bei mehr als 100 000 Token Eingabe 0,50 $ / 2,50 $; Cache schreiben 1,25×, lesen 0,1× der Eingabe.
 const cUsd = u => {
   if (!u) return 0;
   const it = (u.iterations || []).filter(x => x && typeof x.output_tokens === 'number');
-  return (it.length ? it : [u]).reduce(
-    (s, x) =>
-      s +
-      ((x.input_tokens || 0) * 4 +
-        (x.cache_creation_input_tokens || 0) * 5 +
-        (x.cache_read_input_tokens || 0) * 0.2 +
-        (x.output_tokens || 0) * 20) /
-        1e6,
-    0,
-  );
+  return (it.length ? it : [u]).reduce((s, x) => {
+    const i = x.input_tokens || 0,
+      w = x.cache_creation_input_tokens || 0,
+      r = x.cache_read_input_tokens || 0,
+      p = i + w + r > 1e5 ? 0.5 : 0.1;
+    return s + ((i + w * 1.25 + r * 0.1) * p + (x.output_tokens || 0) * p * 5) / 1e6;
+  }, 0);
 };
 
 /* ---- Anthropic-Bibliothek erst bei Bedarf laden ---- */
@@ -57,7 +60,7 @@ const cSdk = () =>
   ));
 
 /* ---- Was Claude liefern soll ---- */
-const CMODEL = 'claude-opus-5-5';
+const CMODEL = 'claude-haiku-5-5';
 const CTAGS = TAGS.map(t => t[0]).filter(t => t !== 'veggie');
 const CSCHEMA = {
   type: 'object',
@@ -80,7 +83,7 @@ const CSCHEMA = {
 };
 const CSYS = `Du überträgst Rezepte in die Koch-App eines Zwei-Personen-Haushalts in der Schweiz. Antworte mit dem JSON nach Schema.
 
-Die Eingabe ist ein Link zu einer Rezeptseite, kopierter Rezepttext und/oder Fotos (Kochbuch, Zettel, Screenshot). Steht das Rezept nicht schon in der Eingabe, lade den Link mit web_fetch. Nimm das Hauptrezept der Seite, nicht Kommentare, Werbung oder verlinkte Rezepte. Gibt es mehrere Varianten, nimm die erste vollständige.
+Die Eingabe ist ein Link zu einer Rezeptseite, kopierter Rezepttext und/oder Fotos (Kochbuch, Zettel, Screenshot). Steht das Rezept nicht schon in der Eingabe, lade den Link mit web_fetch – rate nie ein Rezept nur aus der Adresse. Nimm das Hauptrezept der Seite, nicht Kommentare, Werbung oder verlinkte Rezepte. Gibt es mehrere Varianten, nimm die erste vollständige.
 
 Schreibe alles auf Deutsch, wie man es in der Schweiz schreibt (ss statt ß). Übersetze fremdsprachige Rezepte.
 
@@ -155,39 +158,22 @@ const cThumbs = () => {
 };
 
 /* ---- Claude fragen ---- */
-// Nach einem Modellwechsel (fallbacks) nur zurückschicken, was die API vor der letzten Wechselstelle erwartet
-const cEcho = content => {
-  const last = content.map(b => b.type).lastIndexOf('fallback');
-  if (last < 0) return content;
-  const done = new Set(content.filter(b => /_tool_result$/.test(b.type)).map(b => b.tool_use_id));
-  return content.filter(
-    (b, i) =>
-      i >= last ||
-      b.type === 'text' ||
-      b.type === 'fallback' ||
-      /_tool_result$/.test(b.type) ||
-      (b.type === 'server_tool_use' && done.has(b.id)),
-  );
-};
 const cRun = async (SDK, job, txt, imgs, step) => {
   const client = new SDK({ apiKey: cKey(), dangerouslyAllowBrowser: true }),
     url = cUrl(txt),
     messages = [{ role: 'user', content: cContent(txt, imgs) }];
   let container = null,
     msg = null,
-    fb = true;
+    wf = 'web_fetch_20260318';
   // pause_turn: Claude hat auf dem Server eine Pause eingelegt (z. B. lange Seite) – Antwort anhängen und weitermachen
   for (let turn = 0; turn < 5 && !job.dead;) {
-    const s = client.beta.messages.stream({
+    const s = client.messages.stream({
       model: CMODEL,
       max_tokens: 16000,
-      // lehnt Claude ab, übernimmt automatisch ein passendes anderes Modell
-      ...(fb ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } : {}),
       system: CSYS,
-      output_config: { effort: 'low', format: { type: 'json_schema', schema: CSCHEMA } },
-      ...(url
-        ? { tools: [{ type: 'web_fetch_20260318', name: 'web_fetch', max_uses: 3, max_content_tokens: 40000 }] }
-        : {}),
+      output_config: { effort: 'medium', format: { type: 'json_schema', schema: CSCHEMA } },
+      // höchstens 3 Seiten à 30 000 Token: bleibt unter der 100 000-Token-Preisstufe
+      ...(url ? { tools: [{ type: wf, name: 'web_fetch', max_uses: 3, max_content_tokens: 30000 }] } : {}),
       ...(container ? { container } : {}),
       messages,
     });
@@ -198,9 +184,9 @@ const cRun = async (SDK, job, txt, imgs, step) => {
     try {
       msg = await s.finalMessage();
     } catch (e) {
-      // Konto ohne Zugang zur Ersatzmodell-Beta (Anfrage abgewiesen, kostet nichts): einmal ohne sie versuchen
-      if (fb && !turn && !job.dead && e instanceof SDK.BadRequestError) {
-        fb = false;
+      // Neuere web_fetch-Version abgewiesen (kostet nichts): einmal mit der einfachen Version versuchen
+      if (url && wf === 'web_fetch_20260318' && !turn && !job.dead && e instanceof SDK.BadRequestError) {
+        wf = 'web_fetch_20250910';
         continue;
       }
       throw e;
@@ -209,7 +195,7 @@ const cRun = async (SDK, job, txt, imgs, step) => {
     turn++;
     if (msg.stop_reason !== 'pause_turn') break;
     if (msg.container && msg.container.id) container = msg.container.id;
-    messages.push({ role: 'assistant', content: cEcho(msg.content) });
+    messages.push({ role: 'assistant', content: msg.content });
   }
   return msg;
 };
@@ -272,7 +258,7 @@ const cErr = (e, S) => {
   if (e instanceof S.PaymentRequiredError)
     return 'Das Claude-Guthaben ist aufgebraucht. In der Claude Console unter Billing aufladen.';
   if (e instanceof S.PermissionDeniedError) return 'Dieser Schlüssel darf Claude nicht verwenden.';
-  if (e instanceof S.NotFoundError) return 'Dein Anthropic-Konto hat keinen Zugriff auf Claude Opus 5.5.';
+  if (e instanceof S.NotFoundError) return 'Dein Anthropic-Konto hat keinen Zugriff auf Claude Haiku 5.5.';
   if (S.EnforcedSpendLimitReachedError && e instanceof S.EnforcedSpendLimitReachedError)
     return 'Das Monatslimit in der Claude Console ist erreicht.';
   if (e instanceof S.RateLimitError) return 'Gerade zu viele Anfragen. Bitte in einer Minute nochmal versuchen.';
@@ -439,9 +425,9 @@ const cImport = async txt => {
     CIMG = [];
     cThumbs();
     $('#impt').value = '';
-    cSt(`✓ Erkannt · ${r.ing.length} Zutaten, ${r.steps.length} Schritte · ca. ${fmtUsd(job.usd)}`, 'ok');
+    cSt(`✓ Erkannt · ${r.ing.length} Zutaten, ${r.steps.length} Schritte · ${fmtUsd(job.usd)}`, 'ok');
     hap('success');
-    toast(`Erkannt – bitte kurz prüfen (ca. ${fmtUsd(job.usd)})`);
+    toast(`Erkannt – bitte kurz prüfen (${fmtUsd(job.usd)})`);
   } catch (e) {
     if (job.dead) return;
     // Text ohne Link: dann eben mit dem eingebauten Erkenner
@@ -475,7 +461,7 @@ const claudeHtml = () => {
     u = cGet().use;
   return `<div class="day">Claude</div><div class="it"><span class="grow"><b>Rezepte mit Claude erkennen</b><div class="mut">${
     k
-      ? `Verbunden ✓ · Link, Text oder Foto → fertiges Rezept${u && u.n ? ` · bisher ${u.n}× genutzt, zusammen ca. ${fmtUsd(u.usd)}` : ''}`
+      ? `Verbunden ✓ · Link, Text oder Foto → fertiges Rezept${u && u.n ? ` · bisher ${u.n}× genutzt, zusammen ${fmtUsd(u.usd)}` : ''}`
       : 'Link, Text oder Foto → fertiges Rezept. Braucht einen eigenen API-Schlüssel von Anthropic.'
   }</div></span></div><button class="btn w" data-a="ckey">${k ? 'Schlüssel ändern' : 'Claude verbinden'}</button>`;
 };
@@ -491,7 +477,7 @@ const ckeySheet = ret => {
 <label class="fld" style="margin-top:14px">API-Schlüssel<input id="ckin" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${k ? 'gespeichert: …' + esc(k.slice(-4)) : 'sk-ant-…'}"></label>
 <button class="btn p w" data-a="cksave">Speichern & prüfen</button><p class="impst mut" id="ckst" aria-live="polite"></p>
 ${k ? '<button class="btn w ghost dz" data-a="ckdel">Schlüssel von diesem Handy löschen</button>' : ''}
-<p class="mut">Kosten: meist 5–20 US-Cent pro Rezept (Claude Opus 5.5), direkt über dein Anthropic-Guthaben. Tipp: In der Console ein monatliches Limit setzen.</p>`,
+<p class="mut">Kosten: meist unter 2 US-Cent pro Rezept (Claude Haiku 5.5), direkt über dein Anthropic-Guthaben. Tipp: In der Console ein monatliches Limit setzen.</p>`,
     1,
   );
 };
