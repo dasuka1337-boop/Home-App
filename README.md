@@ -123,11 +123,10 @@ Guthaben, unabhängig vom Claude-Abo). Der Schlüssel bleibt **nur auf diesem Ha
 (`localStorage` `forestHome.claude`) und wird nie synchronisiert; auf jedem Handy einmal eintragen.
 
 - Aufruf direkt vom Handy an die Claude-API mit der offiziellen Bibliothek (`@anthropic-ai/sdk`,
-  `dangerouslyAllowBrowser`), Modell Claude Opus 5.5, `effort: low`, Antwort als festes JSON-Schema
+  `dangerouslyAllowBrowser`), Modell Claude Haiku 5.5, `effort: medium`, Antwort als festes JSON-Schema
   (`output_config.format`), Links über das Server-Werkzeug `web_fetch`.
-- Lehnt Claude ab, übernimmt serverseitig ein anderes Modell (`fallbacks: 'default'`).
-- Kosten meist 5–20 US-Cent pro Rezept; die App zeigt sie nach jedem Rezept und zählt sie in den
-  Einstellungen zusammen. Ohne Netz erkennt bei reinem Text der eingebaute Erkenner.
+- Kosten meist unter 2 US-Cent pro Rezept (0,10 $ / 0,50 $ pro Million Token); die App zeigt sie
+  nach jedem Rezept und zählt sie in den Einstellungen zusammen. Ohne Netz erkennt bei reinem Text der eingebaute Erkenner.
 - Bibliothek neu bündeln: `npm i @anthropic-ai/sdk esbuild`, dann
   `npx esbuild entry.js --bundle --format=esm --platform=browser --minify --outfile=js/vendor/anthropic-sdk.js`
   mit `entry.js` = `export { default } from '@anthropic-ai/sdk';`
