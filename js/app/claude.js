@@ -105,22 +105,30 @@ const cUrl = t => {
   const m = String(t || '').match(CURL);
   return m ? (/^www\./i.test(m[0]) ? 'https://' : '') + m[0].replace(/[),.;:!?»"']+$/, '') : '';
 };
-let CIMG = []; // gewählte Fotos: { url: Vorschau (data:), data: JPEG als Base64 }
+let CIMG = []; // gewählte Fotos: { url: Vorschau (data:), parts: JPEG-Abschnitte als Base64 }
 const cContent = (txt, imgs) => {
   const u = cUrl(txt); // „www.…“ ohne https:// – web_fetch lädt nur Adressen, die wörtlich dastehen
   return [
     ...imgs.map(data => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } })),
     {
       type: 'text',
-      text: txt
-        ? 'Eingabe:\n' + txt + (u && !txt.includes(u) ? '\n\nLink: ' + u : '')
-        : imgs.length > 1
-          ? `Das Rezept steht auf diesen ${imgs.length} Fotos.`
-          : 'Das Rezept steht auf diesem Foto.',
+      text:
+        (txt
+          ? 'Eingabe:\n' + txt + (u && !txt.includes(u) ? '\n\nLink: ' + u : '')
+          : imgs.length > 1
+            ? `Das Rezept steht auf diesen ${imgs.length} Bildern.`
+            : 'Das Rezept steht auf diesem Foto.') +
+        (CIMG.some(x => x.parts.length > 1)
+          ? '\n\nLange Screenshots sind von oben nach unten in Abschnitte geteilt, die sich leicht überlappen: Zeilen, die doppelt vorkommen, nur einmal übernehmen. Die Mengen stehen in der Zutatenliste.'
+          : ''),
     },
   ];
 };
-// Fotos verkleinern (lange Seite höchstens 1568 px, mehr liest Claude ohnehin nicht) und als JPEG verschicken
+// Fotos verkleinern (lange Seite höchstens 1568 px, mehr liest Claude ohnehin nicht) und als JPEG verschicken.
+// Lange Screenshots in überlappende Abschnitte teilen, sonst würde die Schrift unlesbar klein.
+const CTILE = 1500, // Abschnittshöhe
+  CLAP = 120, // Überlappung, damit keine Zeile zerschnitten wird
+  CMAXT = 12; // höchstens so viele Abschnitte pro Bild
 const cShrink = async file => {
   let src,
     u = '';
@@ -137,15 +145,32 @@ const cShrink = async file => {
   }
   const w = src.naturalWidth || src.width,
     h = src.naturalHeight || src.height,
-    k = Math.min(1, 1568 / Math.max(w, h)),
-    c = document.createElement('canvas');
-  c.width = Math.max(1, Math.round(w * k));
-  c.height = Math.max(1, Math.round(h * k));
-  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+    jpg = (sy, sh, cw, ch) => {
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(cw));
+      c.height = Math.max(1, Math.round(ch));
+      c.getContext('2d').drawImage(src, 0, sy, w, sh, 0, 0, c.width, c.height);
+      return c.toDataURL('image/jpeg', 0.85);
+    },
+    urls = [];
+  if (h <= w * 2.2) {
+    const k = Math.min(1, 1568 / Math.max(w, h));
+    urls.push(jpg(0, h, w * k, h * k));
+  } else {
+    // Breite höchstens 1100 px; passt es nicht in CMAXT Abschnitte, weiter verkleinern
+    let k = Math.min(1, 1100 / w);
+    const need = sc => Math.ceil((h * sc - CLAP) / (CTILE - CLAP));
+    if (need(k) > CMAXT) k = (CMAXT * (CTILE - CLAP) + CLAP) / h;
+    const step = (CTILE - CLAP) / k,
+      th = CTILE / k;
+    for (let y = 0; y < h - CLAP / k; y += step) {
+      const sh = Math.min(th, h - y);
+      urls.push(jpg(y, sh, w * k, sh * k));
+    }
+  }
   if (src.close) src.close();
   if (u) URL.revokeObjectURL(u);
-  const url = c.toDataURL('image/jpeg', 0.85);
-  return { url, data: url.slice(url.indexOf(',') + 1) };
+  return { url: urls[0], parts: urls.map(x => x.slice(x.indexOf(',') + 1)) };
 };
 const cThumbHtml = () =>
   CIMG.map(
@@ -390,15 +415,15 @@ const cImport = async txt => {
   const job = (CJOB = { stream: null, dead: false, usd: 0 }),
     bye = () => cStop(job),
     url = cUrl(txt),
-    imgs = CIMG.map(x => x.data),
+    imgs = CIMG.flatMap(x => x.parts),
     step = m => {
       if (!job.dead && m) cSt(esc(m) + ' <button type="button" class="lnk" data-a="rstop">Abbrechen</button>');
     };
   sheetBye.push(bye); // Blatt zu oder ein anderes geöffnet → Erkennen abbrechen
   cBusy(true);
   step(
-    imgs.length
-      ? imgs.length > 1
+    CIMG.length
+      ? CIMG.length > 1
         ? 'Claude liest die Fotos …'
         : 'Claude liest das Foto …'
       : url
