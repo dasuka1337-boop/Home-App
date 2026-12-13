@@ -17,6 +17,30 @@ const TAGS = [
   ['nuss', 'Nüsse', '🥜'],
 ];
 const tagE = t => (TAGS.find(x => x[0] === t) || [])[2] || '';
+/* Rezeptsuche: Wortteile überall, ohne Gross/klein und Akzente („rosti“ findet „Rösti“).
+   Mehrere Wörter müssen alle vorkommen. Ab 3 Zeichen zählen auch Zutaten, Merkmale und Region. */
+const fold = s =>
+  String(s || '')
+    .toLowerCase()
+    .replace(/ß/g, 'ss')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+const rWords = q => fold(q).split(/\s+/).filter(Boolean);
+const rMore = r =>
+  fold(
+    [
+      ...(r.ing || []),
+      ...(r.tags || []).map(t => (TAGS.find(x => x[0] === t) || [])[1] || ''),
+      (REG.find(x => x[0] === r.region) || [])[1] || '',
+    ].join(' | '),
+  );
+// 2 = alle Wörter im Namen, 1 = gefunden (auch über Zutaten), 0 = kein Treffer
+const rHit = (name, more, ws) =>
+  !ws.length || ws.every(w => name.includes(w))
+    ? 2
+    : ws.every(w => name.includes(w) || (w.length > 2 && more.includes(w)))
+      ? 1
+      : 0;
 const RSEED = (window.RECIPES || []).map(r => ({
   id: r[0],
   name: r[1],
@@ -251,8 +275,11 @@ const essRez = () => {
                   : r.tags.includes(RFIL))),
     ),
     L = base
-      .filter(r => (!RREG || r.region === RREG) && (!RQ || r.name.toLowerCase().includes(RQ)))
-      .sort((a, b) => b.health - a.health);
+      .filter(r => !RREG || r.region === RREG)
+      .map(r => ({ r, h: rHit(fold(r.name), rMore(r), rWords(RQ)) }))
+      .filter(x => x.h)
+      .sort((a, b) => b.h - a.h || b.r.health - a.r.health)
+      .map(x => x.r);
   return `<div class="chips">${[['all', 'Für beide']]
     .concat(
       mem().map(m => [m.id, 'Für ' + m.name]),
@@ -287,7 +314,7 @@ const essRez = () => {
 <p class="mut" id="rcount" style="margin:-4px 0 8px">${L.length ? L.length + (L.length === 1 ? ' Rezept' : ' Rezepte') : 'Keine Treffer – anderes Stichwort oder Filter versuchen'}</p><div id="rlist">${
     L.map(
       r =>
-        `<button class="card rcard" data-a="ropen" data-id="${r.id}" data-n="${esc(r.name.toLowerCase())}"><span class="remo">${esc(r.emoji || '🍽')}</span><span class="grow"><b>${esc(r.name)}</b><span class="rmeta">${hBadge(r.health)}<span class="mut">⏱ ${r.mins} Min</span><span>${r.tags.map(tagE).join(' ')}</span>${seasE(r) ? `<span class="tg">${seasE(r)}</span>` : ''}${mem()
+        `<button class="card rcard" data-a="ropen" data-id="${r.id}" data-n="${esc(fold(r.name))}" data-m="${esc(rMore(r))}"><span class="remo">${esc(r.emoji || '🍽')}</span><span class="grow"><b>${esc(r.name)}</b><span class="rmeta">${hBadge(r.health)}<span class="mut">⏱ ${r.mins} Min</span><span>${r.tags.map(tagE).join(' ')}</span>${seasE(r) ? `<span class="tg">${seasE(r)}</span>` : ''}${mem()
           .map(m => {
             const v = rateOf(r, m.id);
             return v ? `<span class="rt ${v > 0 ? 'up' : 'dn'}">${v > 0 ? '❤️' : '👎'}${esc(m.name[0])}</span>` : '';
@@ -520,6 +547,27 @@ const rsvNote = r =>
   RSV.n === servOf(r)
     ? 'Mengen wie im Rezept'
     : `Umgerechnet von ${servOf(r)} ${servOf(r) === 1 ? 'Portion' : 'Portionen'}`;
+/* Kochmodus: Bildschirm bleibt an, solange das Rezept offen ist (Screen Wake Lock) */
+let COOK = false,
+  CWL = null;
+const cookLock = async () => {
+  try {
+    CWL = await navigator.wakeLock.request('screen');
+    CWL.addEventListener('release', () => (CWL = null));
+    return true;
+  } catch (e) {
+    return false;
+  }
+};
+const cookOff = () => {
+  COOK = false;
+  if (CWL) CWL.release().catch(() => {});
+  CWL = null;
+};
+// Android gibt die Sperre beim Wechsel in eine andere App frei – beim Zurückkommen neu holen
+document.addEventListener('visibilitychange', () => {
+  if (COOK && !CWL && document.visibilityState === 'visible') cookLock();
+});
 const recSheet = (id, people) => {
   const r = rec(id);
   if (!r) return;
@@ -538,6 +586,7 @@ const recSheet = (id, people) => {
         .map(m => esc(m.name))
         .join(', ') || 'niemanden'
     }</p>
+<div class="psv"><span class="grow"><b>🍳 Kochmodus</b><small class="mut">Bildschirm bleibt an, solange das Rezept offen ist</small></span>${sw(false, 'cook', r.id, 'Kochmodus: Bildschirm bleibt an')}</div>
 <div class="day">Zutaten</div><div class="psv"><span class="grow"><b>Portionen</b><small class="mut" id="rsvo">${rsvNote(r)}</small></span><span class="step"><button class="ib" data-a="rsv" data-v="-1" aria-label="Weniger Portionen">${ic('minus')}</button><b id="rsvn">${RSV.n}</b><button class="ib" data-a="rsv" data-v="1" aria-label="Mehr Portionen">${ic('plus')}</button></span></div><ul class="ing" id="ringl">${ingHtml(r)}</ul>${(r.steps || []).length ? `<div class="day">Zubereitung</div><ol class="steps" id="rsteps">${stepHtml(r)}</ol><p class="mut" style="font-size:13px">Tipp: Schritt antippen, um ihn abzuhaken.</p>` : ''}
 <div class="row" style="gap:8px;margin-top:12px"><button class="btn p grow" data-a="rtoday" data-id="${r.id}">Heute kochen</button><button class="btn grow" data-a="rshop" data-id="${r.id}">${ic('cart')}Einkaufen</button></div>
 <div class="row" style="gap:8px;margin-top:10px"><button class="btn grow" data-a="redit" data-id="${r.id}">✏️ Rezept anpassen</button><button class="btn ghost" data-a="rdel" data-id="${r.id}">Löschen</button></div>`,
@@ -546,14 +595,21 @@ const recSheet = (id, people) => {
 };
 document.addEventListener('input', e => {
   if (e.target.id === 'rsearch') {
-    RQ = e.target.value.toLowerCase();
+    RQ = e.target.value;
+    const ws = rWords(RQ),
+      box = $('#rlist');
     let n = 0;
-    document.querySelectorAll('#rlist .rcard').forEach(c => {
-      c.hidden = !!RQ && !c.dataset.n.includes(RQ);
-      if (!c.hidden) n++;
-    });
+    // Treffer im Namen zuerst, sonst Reihenfolge wie beim Aufbau
+    [...document.querySelectorAll('#rlist .rcard')]
+      .map((c, i) => ({ c, i: +(c.dataset.i || (c.dataset.i = i)), h: rHit(c.dataset.n, c.dataset.m, ws) }))
+      .sort((a, b) => (b.h === 2) - (a.h === 2) || a.i - b.i)
+      .forEach(x => {
+        x.c.hidden = !x.h;
+        if (x.h) n++;
+        if (box) box.appendChild(x.c);
+      });
     const k = $('#rcount');
-    if (k) k.textContent = n ? `${n} Rezepte` : 'Keine Treffer – anderes Stichwort versuchen';
+    if (k) k.textContent = n ? n + (n === 1 ? ' Rezept' : ' Rezepte') : 'Keine Treffer – anderes Stichwort versuchen';
   }
 });
 const addIngs = (list, label) => {
@@ -935,6 +991,24 @@ const EA = {
   },
   step(el) {
     el.classList.toggle('done');
+  },
+  async cook(el) {
+    if (COOK) {
+      cookOff();
+      const i = sheetBye.indexOf(cookOff);
+      if (i >= 0) sheetBye.splice(i, 1);
+      el.setAttribute('aria-checked', 'false');
+      return toast('Kochmodus aus');
+    }
+    if (!('wakeLock' in navigator)) return toast('Dieser Browser kann den Bildschirm nicht wach halten');
+    el.setAttribute('aria-checked', 'true');
+    if (!(await cookLock())) {
+      el.setAttribute('aria-checked', 'false');
+      return toast('Bildschirm wach halten klappt gerade nicht (Energiesparmodus?)');
+    }
+    COOK = true;
+    sheetBye.push(cookOff); // Rezept zu → Bildschirm darf wieder ausgehen
+    toast('Kochmodus an – der Bildschirm bleibt an');
   },
   prefi(el) {
     const m = mem().find(x => x.id === el.dataset.m),
