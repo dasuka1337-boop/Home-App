@@ -136,6 +136,12 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !$('#sh').hidden) close();
+  // Antippbare Einträge (role=button) auch per Tastatur öffnen
+  const r = (e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('[role="button"][data-a]');
+  if (r && r === e.target) {
+    e.preventDefault();
+    r.click();
+  }
 });
 /* Neuzeichnen von aussen (Sync, Sensoren): nicht mitten in einen Tipp oder eine Eingabe hinein –
    sonst geht der Tipp verloren oder die Tastatur schliesst sich. Dann kurz später nachholen. */

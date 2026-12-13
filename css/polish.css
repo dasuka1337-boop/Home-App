@@ -1746,3 +1746,20 @@ a.btn {
 #ckst {
   margin-bottom: 8px;
 }
+
+/* Antippbare Einträge (öffnen „Bearbeiten“) */
+.ed {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.ed:active {
+  opacity: 0.6;
+}
+.ed:focus-visible {
+  outline: 2px solid var(--acc, currentColor);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.grow > span.ed {
+  display: block;
+}

@@ -152,16 +152,19 @@ const F = {
       ],
       ['note', 'Notiz (optional)', 'text', ''],
     ],
-    ok: d =>
-      S.events.push({
-        id: uid(),
-        title: d.title.trim(),
-        date: d.date,
-        time: d.time,
-        rep: d.rep || '',
-        note: d.note.trim(),
-        by: who(),
-      }),
+    e: {
+      t: 'Termin bearbeiten',
+      del: 'delev',
+      hint: e => (e.rep ? 'Serientermin: Änderungen gelten für alle Termine der Serie.' : ''),
+    },
+    ok: d => {
+      const o = { title: d.title.trim(), date: d.date, time: d.time, rep: d.rep || '', note: d.note.trim() },
+        e = d.id && S.events.find(x => x.id === d.id);
+      if (e) {
+        Object.assign(e, o);
+        toast('Termin gespeichert');
+      } else S.events.push(Object.assign({ id: uid() }, o, { by: who() }));
+    },
   },
   maint: {
     t: 'Wartung hinzufügen',
@@ -170,7 +173,15 @@ const F = {
       ['days', 'Intervall in Tagen', 'number', '90', 1, 'min="1" max="3650" inputmode="numeric"'],
       ['last', 'Zuletzt erledigt', 'date', () => today(), 1],
     ],
-    ok: d => S.maint.push({ id: uid(), title: d.title.trim(), days: Math.max(1, +d.days || 1), last: d.last }),
+    e: { t: 'Wartung bearbeiten', del: 'delm' },
+    ok: d => {
+      const o = { title: d.title.trim(), days: Math.max(1, +d.days || 1), last: d.last },
+        m = d.id && S.maint.find(x => x.id === d.id);
+      if (m) {
+        Object.assign(m, o);
+        toast('Wartung gespeichert');
+      } else S.maint.push(Object.assign({ id: uid() }, o));
+    },
   },
   plant: {
     t: 'Pflanze hinzufügen',
@@ -180,14 +191,15 @@ const F = {
       ['days', 'Gießen alle (Tage)', 'number', '7', 1, 'min="1" max="365" inputmode="numeric"'],
       ['last', 'Zuletzt gegossen', 'date', () => today(), 1],
     ],
-    ok: d =>
-      S.plants.push({
-        id: uid(),
-        name: d.name.trim(),
-        room: d.room.trim(),
-        days: Math.max(1, +d.days || 1),
-        last: d.last,
-      }),
+    e: { t: 'Pflanze bearbeiten', del: 'delp' },
+    ok: d => {
+      const o = { name: d.name.trim(), room: d.room.trim(), days: Math.max(1, +d.days || 1), last: d.last },
+        p = d.id && S.plants.find(x => x.id === d.id);
+      if (p) {
+        Object.assign(p, o);
+        toast('Pflanze gespeichert');
+      } else S.plants.push(Object.assign({ id: uid() }, o));
+    },
   },
   idea: {
     t: 'Funktion wünschen',
@@ -251,16 +263,23 @@ const F = {
           ].concat((S.members || []).map(m => [m.id, m.name])),
       ],
     ],
-    ok: d =>
-      S.tasks.push({
-        id: uid(),
-        title: d.title.trim(),
-        freq: d.freq,
-        done: '',
-        by: who(),
-        rot: d.as === 'rot',
-        as: d.as === 'rot' ? (me() || S.members[0] || {}).id || '' : d.as === 'all' ? '' : d.as,
-      }),
+    e: {
+      t: 'Aufgabe bearbeiten',
+      del: 'delt',
+      v: t => ({ title: t.title, freq: t.freq, as: t.rot ? 'rot' : t.as || 'all' }),
+      hint: t => (t.rot && mName(t.as) ? 'Im Wechsel – gerade dran: ' + esc(mName(t.as)) : ''),
+    },
+    ok: d => {
+      const t = d.id && S.tasks.find(x => x.id === d.id),
+        rot = d.as === 'rot',
+        as = rot ? (me() || S.members[0] || {}).id || '' : d.as === 'all' ? '' : d.as;
+      if (t) {
+        // Im Wechsel bleibt, wer gerade dran ist
+        Object.assign(t, { title: d.title.trim(), freq: d.freq, as: rot && t.rot ? t.as : as, rot });
+        delete t.asPrev;
+        toast('Aufgabe gespeichert');
+      } else S.tasks.push({ id: uid(), title: d.title.trim(), freq: d.freq, done: '', by: who(), rot, as });
+    },
   },
   recipe: {
     t: 'Rezept hinzufügen', // Formular: recForm() in essen.js (Neu & Anpassen)
@@ -310,8 +329,8 @@ const F = {
     },
   },
 };
-const field = f => {
-  const v = typeof f[3] === 'function' ? f[3]() : f[3];
+const field = (f, ov) => {
+  const v = ov !== undefined && ov !== null ? String(ov) : typeof f[3] === 'function' ? f[3]() : f[3];
   return f[2] === 'textarea'
     ? `<label class="fld">${f[1]}<textarea name="${f[0]}" rows="4" maxlength="600">${esc(v)}</textarea></label>`
     : `<label class="fld">${f[1]}${f[2] === 'select' ? `<select name="${f[0]}">${(typeof f[5] === 'function' ? f[5]() : f[5]).map(o => `<option value="${esc(o[0])}"${o[0] === v ? ' selected' : ''}>${esc(o[1])}</option>`).join('')}</select>` : `<input name="${f[0]}" type="${f[2]}" value="${esc(v)}"${f[4] ? ' required' : ''} ${(typeof f[5] === 'function' ? f[5]() : f[5]) || ''} autocomplete="off" maxlength="80">`}</label>`;
@@ -379,13 +398,18 @@ window.addEventListener('popstate', () => {
     }
   }
 });
-const form = k =>
-  k === 'recipe'
-    ? recForm()
-    : openSheet(
-        F[k].t,
-        `<form data-form="${k}" autocomplete="off">${F[k].f.map(field).join('')}${F[k].x ? F[k].x() : ''}<button class="btn p w" type="submit">${F[k].b || 'Hinzufügen'}</button></form>`,
-      );
+// o = bestehender Eintrag → Formular zum Bearbeiten (vorausgefüllt, mit Löschen)
+const form = (k, o) => {
+  if (k === 'recipe') return recForm();
+  const E = o && F[k].e,
+    vals = E ? (E.v ? E.v(o) : o) : {};
+  openSheet(
+    E ? E.t : F[k].t,
+    `<form data-form="${k}" autocomplete="off">${E ? `<input type="hidden" name="id" value="${esc(o.id)}">` : ''}${F[k].f.map(f => field(f, vals[f[0]])).join('')}${E && E.hint ? `<p class="mut">${E.hint(o)}</p>` : ''}${!E && F[k].x ? F[k].x() : ''}<button class="btn p w" type="submit">${E ? 'Speichern' : F[k].b || 'Hinzufügen'}</button>${E ? `<button class="btn w dz" type="button" data-a="${E.del}" data-id="${esc(o.id)}" style="margin-top:8px">${ic('trash')}Löschen</button>` : ''}</form>`,
+  );
+};
+// Eintrag zum Bearbeiten finden (Sammlung je Formular)
+const EDC = { event: 'events', task: 'tasks', maint: 'maint', plant: 'plants' };
 const toast = (m, undo) => {
   $('#tw').innerHTML =
     `<div class="toast" role="status"><span>${esc(m)}</span>${undo ? '<button data-a="undo">Rückgängig</button>' : ''}</div>`;
