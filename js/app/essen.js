@@ -229,9 +229,13 @@ const splitIng = s => {
 };
 /* Einkauf für geplante Essen: Mengen auf die Zahl der Esser umgerechnet (zusammen = alle Anwesenden,
    getrennt = 1 Portion), gleiche Zutaten mit gleicher Einheit zusammengezählt. */
+// Vergleichsschlüssel Einkauf: ohne Akzente, Einzahl/Mehrzahl gleich („Zitrone“ = „Zitronen“)
+const shopKey = w => fold(w).replace(/(e?n|e|s)$/, '');
 const mealPeople = x => (x.who === 'all' ? Math.max(1, present(x.date).length) : 1);
 const shopNeed = days => {
-  const open = S.items.filter(i => !i.done).map(i => i.text.toLowerCase()),
+  // schon auf der Liste? Ohne Gross/klein und Akzente, mit Grundform und Einkaufsform vergleichen
+  // („Zwiebel“ im Rezept, „Zwiebeln“ auf der Liste) – sonst bleiben solche Zutaten ewig „offen“
+  const open = new Set(S.items.filter(i => !i.done).map(i => shopKey(i.text))),
     acc = new Map(),
     out = [];
   mealsIn(days).forEach(x => {
@@ -241,7 +245,7 @@ const shopNeed = days => {
     (r.ing || []).forEach(s => {
       const p = parseIng(s),
         k = p.n.toLowerCase();
-      if (open.includes(k)) return;
+      if (open.has(shopKey(p.n))) return;
       const e = acc.get(k + '|' + p.u);
       if (e) {
         e.v = e.v === null || p.v === null ? null : e.v + p.v * f;
@@ -253,12 +257,16 @@ const shopNeed = days => {
       }
     });
   });
-  return out.map(e =>
-    Object.assign(
-      e.v === null ? { n: e.n, q: e.q0 } : splitIng(agreeAll(fmtShop(e.v, e.u) + ' ' + e.n, Math.ceil(e.v - 0.05) > 1)),
-      { r: e.rs.join(', ') },
-    ),
-  );
+  return out
+    .map(e =>
+      Object.assign(
+        e.v === null
+          ? { n: e.n, q: e.q0 }
+          : splitIng(agreeAll(fmtShop(e.v, e.u) + ' ' + e.n, Math.ceil(e.v - 0.05) > 1)),
+        { r: e.rs.join(', ') },
+      ),
+    )
+    .filter(g => !open.has(shopKey(g.n)));
 };
 const essRez = () => {
   const base = (S.recipes || []).filter(
@@ -305,7 +313,13 @@ const essRez = () => {
     ['fast', '⏱ Schnell'],
     ['veggie', '🥦 Veggie'],
     ['huhn', '🐔 Hähnchen'],
+    ['rind', '🐄 Rind'],
+    ['schwein', '🐖 Schwein'],
+    ['speck', '🥓 Speck'],
+    ['lamm', '🐑 Lamm'],
     ['fisch', '🐟 Fisch'],
+    ['meer', '🦐 Meeresfrüchte'],
+    ['scharf', '🌶️ Scharf'],
   ]
     .map(
       c => `<button class="chip sm" aria-pressed="${RFIL === c[0]}" data-a="rfil" data-id="${c[0]}">${c[1]}</button>`,
@@ -907,10 +921,13 @@ const EA = {
     const r = rec(el.dataset.id);
     if (!r) return;
     if (!S.lists.length) return toast('Erst eine Einkaufsliste anlegen');
-    const open = S.items.filter(i => !i.done).map(i => i.text.toLowerCase()),
+    const open = new Set(S.items.filter(i => !i.done).map(i => shopKey(i.text))),
       f = RSV.id === r.id ? RSV.n / servOf(r) : 1;
     const n = addIngs(
-      (r.ing || []).map(s => splitIng(scaleIng(s, f, 1))).filter(g => !open.includes(g.n.toLowerCase())),
+      (r.ing || [])
+        .filter(s => !open.has(shopKey(splitIng(s).n)))
+        .map(s => splitIng(scaleIng(s, f, 1)))
+        .filter(g => !open.has(shopKey(g.n))),
       r.name + (Math.abs(f - 1) > 0.001 ? ` (${RSV.n} Port.)` : ''),
     );
     save();
