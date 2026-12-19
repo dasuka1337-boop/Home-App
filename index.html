@@ -14,6 +14,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/styles.css">
 <link rel="stylesheet" href="css/polish.css">
+<link rel="stylesheet" href="css/wand.css">
 </head>
 <body>
 <header><button class="hb bk" id="hbk" data-a="back" aria-label="Zurück" hidden></button><div class="t"><small id="hs">Forest Wohnung</small><h1 id="ht">Übersicht</h1></div><button class="hb" id="hg" data-a="more" aria-label="Einstellungen" hidden></button><button class="hb" id="ha" data-a="add" aria-label="Hinzufügen" hidden></button></header>
@@ -39,6 +40,7 @@
 <script src="js/app/zwei.js"></script>
 <script src="js/app/claude.js"></script>
 <script src="js/app/erinnern.js"></script>
+<script src="js/app/wand.js"></script>
 <script src="js/app/main.js"></script>
 <script>if('serviceWorker' in navigator&&location.protocol!=='file:'){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{if(!r)return;const u=()=>r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(!document.hidden)u()})});let had=!!navigator.serviceWorker.controller,rl=false;const re=()=>{if(rl)return;const a=document.activeElement,s=document.getElementById('sh');if((s&&!s.hidden)||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))){setTimeout(re,3000);return}rl=true;location.reload()};navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had){had=true;return}re()})}</script>
 </body>

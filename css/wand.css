@@ -1,0 +1,511 @@
+/* Wanddisplay (?wand): Querformat für das Shelly Wall Display XL (1280 × 752 px).
+   Ganze Fläche ohne Scrollen; passt auch, wenn Home Assistant oben eine Leiste zeigt (≈ 1280 × 696). */
+:root.wand[data-wtheme="dark"] {
+  color-scheme: dark;
+}
+:root.wand[data-wtheme="light"] {
+  color-scheme: light;
+}
+.wand body {
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.wand body > header,
+.wand body > nav {
+  display: none;
+}
+.wand main {
+  max-width: none;
+  height: 100%;
+  margin: 0;
+  padding: 14px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Kopfzeile */
+.wtop {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 20px;
+  border-radius: 22px;
+  color: #fff;
+  background: linear-gradient(160deg, #2a5239 0%, #1f3d2b 55%, #183224 100%);
+  box-shadow:
+    0 1px 0 #ffffff14 inset,
+    0 10px 24px -14px #000c;
+  flex: none;
+}
+.wclock {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.wclock b {
+  font-size: 46px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+.wclock > span {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.wgreet {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.65;
+}
+#wdate {
+  font-size: 19px;
+  font-weight: 700;
+}
+.wchips {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.wchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: #ffffff1c;
+  box-shadow: 0 0 0 1px #ffffff1a inset;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.wchip svg {
+  width: 18px;
+  height: 18px;
+}
+.wchip.ok svg {
+  color: #8fdcaa;
+}
+.wchip.warn {
+  background: var(--acc);
+  color: #2a1d02;
+}
+.wppl {
+  display: flex;
+  gap: 14px;
+}
+.wp {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1.2;
+}
+.wp small {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.65;
+}
+.wp .av {
+  width: 34px;
+  height: 34px;
+  font-size: 15px;
+  margin: 0;
+  box-shadow: 0 0 0 2px #ffffff40;
+}
+.wp.off {
+  opacity: 0.5;
+}
+
+/* Raster: 4 Spalten, 2 Reihen */
+.wgrid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1.12fr 1.12fr 0.86fr 1.02fr;
+  grid-template-rows: 1fr 1fr;
+  grid-template-areas:
+    "ag es ek st"
+    "ag au ek kl";
+  gap: 12px;
+}
+.wc.ag {
+  grid-area: ag;
+}
+.wc.es {
+  grid-area: es;
+}
+.wc.au {
+  grid-area: au;
+}
+.wc.ek {
+  grid-area: ek;
+}
+.wc.st {
+  grid-area: st;
+}
+.wc.kl {
+  grid-area: kl;
+}
+.wc {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  padding: 14px 16px 12px;
+  border-radius: 22px;
+  border: 1px solid light-dark(#e6e1d3, #2a3a2f);
+  border-bottom-width: 3px;
+  border-bottom-color: light-dark(#d6d0be, #0a110c);
+  background: var(--card)
+    linear-gradient(
+      180deg,
+      light-dark(#ffffff, #1d2a21) 0%,
+      light-dark(#fbf9f3, #172219) 100%
+    );
+  box-shadow:
+    inset 0 1px 0 light-dark(#ffffff, #ffffff17),
+    0 1px 2px light-dark(#1f3d2b14, #0006),
+    0 10px 24px -14px light-dark(#1f3d2b59, #000c);
+}
+.whd {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 6px;
+  flex: none;
+}
+.whd > svg {
+  width: 20px;
+  height: 20px;
+  color: var(--ok);
+}
+.whd h3 {
+  flex: 1;
+  font-size: 17px;
+  letter-spacing: -0.01em;
+}
+.wcount {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--mut);
+}
+.wbd {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.wday {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--mut);
+  margin: 10px 0 2px;
+}
+.wday:first-child {
+  margin-top: 2px;
+}
+.wit {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 5px 0;
+  border-top: 1px solid var(--line);
+  font-size: 16px;
+  line-height: 1.25;
+  font-weight: 600;
+}
+.wday + .wit {
+  border-top: 0;
+}
+.wit small {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--mut);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wit .grow {
+  flex: 1;
+}
+.wit.sm {
+  min-height: 40px;
+  font-size: 15px;
+}
+.wt {
+  width: 66px;
+  flex: none;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ok);
+  display: flex;
+  align-items: center;
+}
+.wit.pl .wt {
+  color: #3d8fc7;
+}
+.wit.mt .wt,
+.wit.mt small {
+  color: var(--accink);
+}
+.wnone,
+.wmore {
+  font-size: 14px;
+  color: var(--mut);
+  padding: 6px 0;
+}
+.wmore {
+  font-weight: 700;
+}
+.wempty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--mut);
+  font-weight: 700;
+}
+.wempty svg {
+  width: 34px;
+  height: 34px;
+  color: var(--ok);
+}
+.wbtn {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--inp);
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--ok);
+}
+.wbtn:active {
+  transform: scale(0.92);
+}
+
+/* Essen */
+.wmeal {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 6px 12px;
+  margin-top: 6px;
+  border-radius: 16px;
+  background: var(--inp);
+  border: 1px solid var(--line);
+  font-size: 16px;
+  line-height: 1.25;
+}
+.wmeal .av {
+  width: 30px;
+  height: 30px;
+  font-size: 13px;
+}
+.wmeal .grow {
+  flex: 1;
+  font-weight: 700;
+}
+.wemo {
+  font-size: 24px;
+  line-height: 1;
+  margin-left: 4px;
+}
+.wmeal.off {
+  opacity: 0.55;
+  background: none;
+  border-style: dashed;
+}
+
+/* Aufgaben */
+.wwho {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--mut);
+  white-space: nowrap;
+}
+.wwho .av {
+  margin: 0;
+  width: 24px;
+  height: 24px;
+  font-size: 11px;
+}
+
+/* Einkauf: ganze Zeile antippbar */
+.wshop {
+  width: 100%;
+  background: none;
+  border-left: 0;
+  border-right: 0;
+  border-bottom: 0;
+  text-align: left;
+  padding: 4px 0;
+  min-height: 44px;
+}
+.wday span {
+  letter-spacing: 0;
+}
+.wbox {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  border: 2px solid var(--mut);
+  flex: none;
+}
+.wshop:active .wbox {
+  background: var(--ok);
+  border-color: var(--ok);
+}
+
+/* Szenen & Licht */
+.wscns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.wscn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  border-bottom-width: 3px;
+  background: var(--inp);
+  font-size: 15px;
+  font-weight: 700;
+  text-align: left;
+  line-height: 1.1;
+}
+.wscn svg {
+  width: 20px;
+  height: 20px;
+  color: var(--accink);
+}
+.wscn:active {
+  transform: translateY(2px);
+  border-bottom-width: 1px;
+}
+.wsw {
+  min-height: 46px;
+}
+.wsw > svg {
+  color: var(--mut);
+}
+.wsw.on > svg {
+  color: var(--acc);
+}
+
+/* Klima & Strom */
+.wair {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.wair:first-child {
+  border-top: 0;
+}
+.wair > * {
+  min-width: max-content;
+}
+.wtemp {
+  font-size: 18px;
+  font-weight: 800;
+}
+.wair .badge {
+  font-size: 12px;
+  padding: 2px 8px;
+}
+.wpw {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.wpw span {
+  display: block;
+  font-size: 12px;
+}
+.wpw b {
+  font-size: 20px;
+  font-weight: 800;
+}
+.wbars {
+  flex: 1;
+  min-height: 24px;
+  height: auto;
+  margin: 8px 0 0;
+}
+
+/* Wenn Home Assistant oben seine Leiste zeigt (Höhe ≈ 696 px): etwas dichter */
+@media (max-height: 730px) {
+  .wand main {
+    padding: 10px 14px 12px;
+    gap: 10px;
+  }
+  .wtop {
+    padding: 6px 18px;
+  }
+  .wclock b {
+    font-size: 40px;
+  }
+  .wgrid {
+    gap: 10px;
+  }
+  .wc {
+    padding: 12px 14px 10px;
+  }
+  .wit {
+    min-height: 44px;
+    padding: 3px 0;
+  }
+  .wday {
+    margin-top: 7px;
+  }
+  .wmeal {
+    min-height: 46px;
+    padding: 4px 10px;
+    margin-top: 5px;
+  }
+  .wscn {
+    height: 44px;
+  }
+  .wsw {
+    min-height: 42px;
+  }
+  .wair {
+    min-height: 34px;
+  }
+}
