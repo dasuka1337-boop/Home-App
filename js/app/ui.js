@@ -460,6 +460,7 @@ const route = () => {
   return modules.some(m => m.id === h) ? h : 'uebersicht';
 };
 const render = () => {
+  if (WAND) return wandRender();
   const m = modules.find(x => x.id === cur);
   const home = cur === 'uebersicht',
     h = new Date().getHours();

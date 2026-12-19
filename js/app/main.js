@@ -186,7 +186,7 @@ Promise.resolve()
   .catch(() => {});
 loadSens();
 setInterval(loadSens, 30000);
-if (!me())
+if (!me() && !WAND)
   setTimeout(() => {
     if (!me() && $('#sh').hidden) pickWho();
   }, 1200);
