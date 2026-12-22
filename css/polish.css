@@ -1877,3 +1877,85 @@ a.btn {
 .toast button {
   pointer-events: auto;
 }
+
+/* Steuerung: Szenen, Licht, Storen, Klima */
+.stsc .scn {
+  grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+}
+.stsc .scb span {
+  overflow-wrap: anywhere;
+}
+.strm {
+  margin-bottom: 10px;
+}
+.stg {
+  display: grid;
+  gap: 0 18px;
+}
+@media (min-width: 900px) {
+  .stg {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.stse .day {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.strow {
+  gap: 12px;
+}
+.strow > svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  color: var(--mut);
+}
+.strow.on > svg {
+  color: var(--acc);
+}
+.strow b small {
+  display: block;
+  font-weight: 500;
+  color: var(--mut);
+}
+.strow > b.grow {
+  flex: 1 0 104px;
+}
+.strow > input[type='range'] {
+  flex: 1 1 130px;
+  width: 0;
+}
+.strow.sub {
+  padding-left: 34px;
+}
+.strow.sub > b {
+  font-weight: 500;
+}
+.stv {
+  min-width: 46px;
+  text-align: right;
+  white-space: nowrap;
+}
+.blb {
+  display: inline-flex;
+  gap: 4px;
+}
+.stnote {
+  margin: 0;
+  padding: 10px 0;
+  font-size: 14px;
+  color: var(--mut);
+}
+.it + .stnote {
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 899px) {
+  .strow {
+    flex-wrap: wrap;
+  }
+  .strow > input[type='range'] {
+    order: 9;
+    flex: 1 0 100%;
+  }
+}

@@ -28,6 +28,12 @@ window.HomeSync = (function () {
     'moments',
     'bucket',
   ];
+  // Echte Geräte (Home Assistant): Zustand kommt von dort und bleibt auf diesem Gerät
+  const DEV_LOCAL = window.HOME_LIVE ? ['devices', 'log'] : [];
+  DEV_LOCAL.forEach(k => {
+    LOCAL_ONLY.push(k);
+    if (COLLS.includes(k)) COLLS.splice(COLLS.indexOf(k), 1);
+  });
   const META = '_meta'; // alles andere (z. B. Protokoll) als Ganzes
   const CODE_KEY = 'forestHome.household';
   const LS = k => 'forestHome.sync.' + k;
@@ -158,7 +164,7 @@ window.HomeSync = (function () {
     if (p) delete pending[k];
     const [c, id] = [k.slice(0, k.indexOf('/')), k.slice(k.indexOf('/') + 1)];
     if (c === META) {
-      if (r._d) return false;
+      if (r._d || DEV_LOCAL.includes(id)) return false;
       const nv = JSON.stringify({ v: r.v });
       if (shadow[k] === nv) return false;
       shadow[k] = nv;
@@ -220,6 +226,7 @@ window.HomeSync = (function () {
           const o = JSON.parse(old.json);
           delete o.cur; // Geräte-Einstellungen nicht übernehmen
           delete o.theme;
+          DEV_LOCAL.forEach(k => delete o[k]);
           Object.assign(S, o);
         }
       } catch (e) {}
@@ -307,6 +314,12 @@ window.HomeSync = (function () {
       }
       shadow = load('shadow', {});
       pending = load('pending', {});
+      // Reste von früher vergessen, sonst würden sie als „gelöscht“ an die Handys gemeldet
+      DEV_LOCAL.forEach(d =>
+        [shadow, pending].forEach(o =>
+          Object.keys(o).forEach(k => (k.startsWith(d + '/') || k === META + '/' + d) && delete o[k]),
+        ),
+      );
       try {
         ready = localStorage.getItem(LS('ready') + '.' + code) === '1';
       } catch (e) {}

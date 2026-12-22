@@ -32,7 +32,7 @@ document.addEventListener('click', e => {
   const el = e.target.closest('[data-a]');
   if (el && A[el.dataset.a]) {
     if (!el.disabled) hap(HK[el.dataset.a] || 'light');
-    A[el.dataset.a](el);
+    A[el.dataset.a](el, e);
   }
 });
 document.addEventListener('submit', e => {
@@ -153,7 +153,7 @@ let lastTouch = 0;
 const softRender = () => {
   clearTimeout(softRender.t);
   const ae = document.activeElement,
-    typing = ae && ae !== document.body && ae.closest('#app') && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
+    typing = ae && ae !== document.body && ae.closest('#app') && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && !(ae.type === 'range' && !ae.matches(':active, .drag'));
   if (Date.now() - lastTouch < 1200 || typing) softRender.t = setTimeout(softRender, 900);
   else render();
 };
@@ -187,7 +187,7 @@ Promise.resolve()
   .catch(() => {});
 loadSens();
 setInterval(loadSens, 30000);
-if (!ich() && !WAND)
+if (!ich() && !WAND && !SEITE)
   setTimeout(() => {
     if (!ich() && $('#sh').hidden) pickWho();
   }, 1200);

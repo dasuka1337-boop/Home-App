@@ -1,5 +1,5 @@
 /* Offline-Cache für die App-Hülle. Bei Änderungen VERSION erhöhen. */
-const VERSION = 'forest-1.19.0';
+const VERSION = 'forest-1.26.0';
 const SHELL = [
   './',
   'index.html',
@@ -18,6 +18,7 @@ const SHELL = [
   'js/app/essen.js',
   'js/app/state.js',
   'js/app/pages.js',
+  'js/app/steuerung.js',
   'js/app/dashboard.js',
   'js/app/ui.js',
   'js/app/actions.js',

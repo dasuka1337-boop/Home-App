@@ -7,22 +7,32 @@
    Teil der App (js/app/*.js). Alle Dateien teilen sich einen gemeinsamen Gültigkeitsbereich und
    werden in index.html in fester Reihenfolge geladen. */
 const WQ = new URLSearchParams(location.search);
-const WAND = WQ.has("wand");
+// Am Handy zeigt dasselbe HA-Dashboard die normale App statt der Kacheln
+const WAND =
+  WQ.has("wand") && Math.min(screen.width, screen.height) >= 600;
+// ?wand&seite=licht: nur diese Detailseite, ohne Kopf und Navigation (für die Reiter im HA-Dashboard)
+const SEITE =
+  STABS.some((x) => x[0] === WQ.get("seite")) ? WQ.get("seite") : "";
+if (SEITE) {
+  STAB = SEITE;
+  document.documentElement.classList.add("wpage", "wseite");
+  history.replaceState(null, "", location.pathname + location.search + "#steuerung");
+}
 if (WAND) {
   document.documentElement.classList.add("wand");
   if (WQ.has("dunkel")) document.documentElement.dataset.wtheme = "dark";
   if (WQ.has("hell")) document.documentElement.dataset.wtheme = "light";
 }
-// höchstens n Einträge zeigen, Rest als „+ x weitere“ (öffnet den ganzen Bereich)
+// höchstens n Zeilen zeigen, bei mehr ist die letzte „+ x weitere“ (öffnet den ganzen Bereich)
 const wMore = (L, n, f, go) =>
-  L.slice(0, n).map(f).join("") +
+  L.slice(0, (n = L.length > n ? Math.max(1, n - 1) : n)).map(f).join("") +
   (L.length > n
     ? `<a class="wmore" href="#${go}">+ ${L.length - n} weitere</a>`
     : "");
 // go: Seite hinter dem Titel, add: Formular hinter „+“
 const wCard = (id, t, ico, html, o = {}) => {
   const [w, h] = wSize(id);
-  return `<section class="wc ${id}${w > 1 ? " w2" : ""}${h > 1 ? " h2" : ""}" data-w="${id}"><div class="whd"><a class="wgo" href="#${o.go}">${ic(ico)}<h3>${t}</h3></a>${o.extra || ""}${o.add ? `<button class="wadd" data-a="wadd" data-k="${o.add}" aria-label="${t}: hinzufügen">${ic("plus")}</button>` : ""}</div><div class="wbd">${html}</div></section>`;
+  return `<section class="wc ${id}${w > 1 ? " w2" : ""}${h > 1 ? " h2" : ""}" data-w="${id}"><div class="whd"><a class="wgo" href="#${o.go}"${o.tab ? ` data-a="stab" data-id="${o.tab}"` : ""}>${ic(ico)}<h3>${t}</h3>${o.extra || ""}<span class="wfwd">${ic("fwd")}</span></a>${o.add ? `<button class="wadd" data-a="wadd" data-k="${o.add}" aria-label="${t}: hinzufügen">${ic("plus")}</button>` : ""}</div><div class="wbd">${html}</div></section>`;
 };
 const wEmpty = (t) => `<div class="wempty">${ic("chk")}<span>${t}</span></div>`;
 
@@ -72,7 +82,7 @@ const wAgenda = () => {
   const later = L.filter((x) => x.d > tm);
   return wCard(
     "ag",
-    "Heute & Morgen",
+    "Termine",
     "cal",
     grp(
       "Heute",
@@ -113,6 +123,9 @@ const wMealDay = (d) => {
   const sh = mealOf(d, "all");
   if (sh)
     return `<div class="wmeal"${wmA(d, "all")}>${present(d).map(av).join("")}${wMealTxt(sh)}${sh.r ? hBadge(rec(sh.r)?.health) : ""}</div>`;
+  // noch gar nichts geplant: eine Zeile für alle statt je eine
+  if (!mem().some((m) => away(d, m.id) || mealOf(d, m.id)))
+    return `<div class="wmeal"${wmA(d, "all")}>${present(d).map(av).join("")}${wMealTxt(null)}</div>`;
   return mem()
     .map((m) => {
       if (away(d, m.id))
@@ -153,7 +166,7 @@ const wAufgaben = () => {
     {
       go: "aufgaben",
       add: "task",
-      extra: done ? `<span class="wcount">${done} erledigt</span>` : "",
+      extra: done ? `<span class="wcount">✓ ${done}</span>` : "",
     },
   );
 };
@@ -163,7 +176,7 @@ const wEinkauf = () => {
   const open = S.items.filter((i) => !i.done);
   let n = 0,
     html = "";
-  const MAX = [0, 4, 11, 16, 24][wCap("ek")];
+  const MAX = [0, 3, 9, 16, 24][wCap("ek")];
   S.lists.forEach((l) => {
     const I = open.filter((i) => i.list === l.id);
     if (!I.length || n >= MAX) return;
@@ -193,39 +206,58 @@ const wEinkauf = () => {
   );
 };
 
-/* Steuerung: Szenen + wichtigste Schalter */
+/* Szenenleiste für die ganze Wohnung, immer sichtbar unter der Kopfzeile */
+const wScenes = () => {
+  const L = scHome().slice(0, 6);
+  return L.length
+    ? `<div class="wbar">${L.map((x) => `<button class="wscn" data-a="scene" data-id="${esc(x.id)}">${scIcon(x)}<span>${esc(x.name)}</span></button>`).join("")}</div>`
+    : "";
+};
+
+// Titel ohne eigene Kachel: führt auf die Detailseite; x = Knöpfe oder Wert daneben.
+// Entfällt, wenn oben im HA-Dashboard schon ein Reiter dafür steht und es hier nichts zu bedienen gibt.
+const wLink = (tab, t, ico, x = "") =>
+  !x && homeApi.hasView && homeApi.hasView(tab) ? "" :
+  `<div class="wlk"><a class="wgo" href="#steuerung" data-a="stab" data-id="${tab}">${ic(ico)}<h3>${t}</h3>${x.startsWith("<span class=\"wc") ? x : ""}<span class="wfwd">${ic("fwd")}</span></a>${x.startsWith("<span class=\"wc") ? "" : x}</div>`;
+
+/* Licht: ein Knopf pro Raum, antippen = schalten; darunter Storen, Energie und Aktivität */
 const wSteuerung = () => {
-  const sc = SCN.slice(0, 4)
-    .map(
-      (x) =>
-        `<button class="wscn" data-a="scene" data-id="${esc(x.id)}">${ic(P[x.icon] ? x.icon : "bulb")}<span>${esc(x.name)}</span></button>`,
-    )
-    .join("");
-  const sws = S.devices
-    .filter((d) => d.type === "light")
-    .slice(0, 3 * wCap("st"))
-    .map(
-      (d) =>
-        `<div class="wit wsw${d.on ? " on" : ""}">${ic("bulb")}<span class="grow">${esc(d.name)}<small>${esc(d.room)} · ${d.on ? "an" + (d.val != null ? " · " + d.val + " %" : "") : "aus"}</small></span>${sw(d.on, "dev", d.id, d.name)}</div>`,
-    )
-    .join("");
+  const L = devs("light").filter((d) => !d.sub),
+    B = devs("blind"),
+    p = SENS && SENS.power,
+    n = L.filter((d) => d.on).length,
+    off = L.filter((d) => d.na),
+    all = off.length === L.length; // z. B. Verbindung weg: dann alle Räume zeigen
+  const links =
+    wLink("storen", "Storen", "blind", B.length ? blBtns("", "Alle Storen") : "") +
+    wLink("energie", "Energie", "bolt", p ? `<span class="wcount">${nums(p.now)} W</span>` : "") +
+    wLink("protokoll", "Aktivität", "clock");
+  const btns = L.filter((d) => all || !d.na).map(
+    (d) =>
+      `<button class="wlt${d.on ? " on" : ""}" data-a="dev" data-id="${esc(d.id)}" aria-pressed="${d.on}"${d.na ? " disabled" : ""}><span>${esc(d.name === d.room ? d.room : d.name)}<small>${d.na ? "offline" : d.on ? (d.val != null ? d.val + " %" : "an") : "aus"}</small></span></button>`,
+  ).join("");
   return wCard(
     "st",
-    "Szenen & Licht",
+    "Licht",
     "bulb",
-    `<div class="wscns">${sc}</div>${sws}`,
-    { go: "steuerung" },
+    `${btns ? `<div class="wlts">${btns}</div>` : wEmpty("Lade …")}${off.length && !all ? `<div class="wna">Nicht erreichbar: ${off.map((d) => esc(d.name === d.room ? d.room : d.name)).join(", ")}</div>` : ""}${links ? `<div class="wlinks">${links}</div>` : ""}`,
+    {
+      go: "steuerung",
+      tab: "licht",
+      extra: `<span class="wcount">${n ? n + " an" : btns ? "alles aus" : ""}</span>`,
+    },
   );
 };
 
 /* Klima & Strom */
 const wKlima = () => {
   const a = (SENS && SENS.air) || [],
-    p = SENS && SENS.power;
+    p = !homeApi.live && SENS && SENS.power; // mit echten Geräten hat Strom eine eigene Seite
   const rooms = a
     .map((x) => {
-      const c = co2c(x.co2);
-      return `<div class="wair"><b>${esc(x.room)}</b><span class="wtemp">${nums(x.temp.toFixed(1))}°</span><span class="mut">${x.hum} %</span><span class="badge ${c[1]}">${x.co2} ppm</span></div>`;
+      const c = x.co2 == null ? null : co2c(x.co2);
+      const h = devs("heat").find((d) => d.room === x.room && !d.na);
+      return `<div class="wair"><b>${esc(x.room)}</b><span class="wtemp">${nums(x.temp.toFixed(1))}°</span><span class="mut whum">${x.hum == null ? "" : x.hum + " %"}</span>${h ? `<span class="wsoll">${h.target == null ? "aus" : `Soll ${nums(h.target.toFixed(1))}°`}</span>` : ""}${c ? `<span class="badge ${c[1]}">${x.co2} ppm</span>` : ""}</div>`;
     })
     .join("");
   let pw = "";
@@ -236,10 +268,10 @@ const wKlima = () => {
   }
   return wCard(
     "kl",
-    "Klima & Strom",
+    p ? "Klima & Strom" : "Klima",
     "therm",
-    rooms ? rooms + pw : wEmpty("Lade …"),
-    { go: "steuerung" },
+    rooms ? rooms + pw : wEmpty(SENS ? "Keine Messwerte" : "Lade …"),
+    { go: "steuerung", tab: "klima" },
   );
 };
 
@@ -258,7 +290,7 @@ const wTop = () => {
       : "",
     bad.length
       ? `<span class="wchip warn">${ic("info")}${esc(bad.map((x) => x.room).join(", "))} lüften</span>`
-      : a.length
+      : a.some((x) => x.co2 != null)
         ? `<span class="wchip ok">${ic("leaf")}Luft gut</span>`
         : "",
   ].join("");
@@ -276,11 +308,11 @@ const wTop = () => {
    Raster 4 × 2. S.wand = { o: Reihenfolge, h: ausgeblendet, s: { id: [Spalten, Zeilen] } }.
    Platziert wird spaltenweise an der ersten freien Stelle. */
 const WCARDS = {
-  ag: ["Heute & Morgen", wAgenda, [1, 2]],
+  ag: ["Termine", wAgenda, [1, 2]],
   es: ["Essen", wEssen, [1, 1]],
   au: ["Aufgaben", wAufgaben, [1, 1]],
-  ek: ["Einkauf", wEinkauf, [1, 2]],
-  st: ["Szenen & Licht", wSteuerung, [1, 1]],
+  ek: ["Einkauf", wEinkauf, [1, 1]],
+  st: ["Licht & mehr", wSteuerung, [1, 2]],
   kl: ["Klima & Strom", wKlima, [1, 1]],
 };
 const wLay = () => {
@@ -350,10 +382,22 @@ const wCap = (id) => {
   return Math.min(4, w * h);
 };
 // Kacheln am Wanddisplay oder eine normale Seite (Adresse mit #einkauf usw.)?
+/* Ausgelegt auf 1280 × 690. Ist weniger Platz (z. B. offene Seitenleiste von HA: 1024 breit), wird die Startseite
+   im Ganzen verkleinert statt abgeschnitten. */
+const wFit = () =>
+  document.documentElement.style.setProperty(
+    "--wz",
+    Math.max(0.5, Math.min(1, innerWidth / 1280, innerHeight / 690)).toFixed(3),
+  );
+if (WAND) {
+  wFit();
+  addEventListener("resize", wFit);
+}
 const wandHome = () => {
   const home = cur === "uebersicht";
   document.documentElement.classList.toggle("wand", home);
   document.documentElement.classList.toggle("wpage", !home);
+  document.documentElement.classList.toggle("wseite", !!SEITE);
   return home;
 };
 const wEditTop = (l) =>
@@ -374,6 +418,12 @@ const wEditOv = (id, l) => {
       `<button data-a="${a}" data-id="${id}"${x}${al ? ` aria-label="${n} ${al}"` : ""}>${t}</button>`;
   return `<div class="wov"><b>${n}</b><div>${b("wmv", "‹", ' data-v="-1"', "nach vorne")}${b("wmv", "›", ' data-v="1"', "nach hinten")}</div><div>${b("wsz", "Breit", ` data-v="0" aria-pressed="${w > 1}"`)}${b("wsz", "Hoch", ` data-v="1" aria-pressed="${h > 1}"`)}</div><div>${b("whide", "Ausblenden")}</div></div>`;
 };
+// Zuletzt gezeichneter Inhalt; bei gleicher Anordnung werden nur geänderte Kacheln ersetzt (schwache Hardware)
+let WLAST = null;
+const wPlace = (c) => {
+  const [x, y, w, h] = WPOS[c.dataset.w];
+  c.style.gridArea = `${y + 1} / ${x + 1} / span ${h} / span ${w}`;
+};
 const wandRender = () => {
   document.title = "Wanddisplay – Forest Wohnung";
   let l = wLay();
@@ -385,21 +435,41 @@ const wandRender = () => {
     l.o.forEach((i) => (l.s[i] = WCARDS[i][2].slice()));
     WPOS = wPack(l, !WEDIT);
   }
+  const ids = l.o.filter((id) => WPOS[id]),
+    pos = JSON.stringify([ids, WPOS, SCN.length]),
+    grid = $("#app > .wgrid"),
+    top = WEDIT ? "" : wTop(),
+    bar = WEDIT ? "" : wScenes(),
+    html = {};
+  ids.forEach((id) => (html[id] = WCARDS[id][1]()));
+  const old = WLAST;
+  WLAST = null;
+  if (!WEDIT && old && old.grid === grid && old.pos === pos) {
+    if (old.top !== top) $("#app > .wtop").outerHTML = top;
+    ids.forEach((id) => {
+      if (old.html[id] === html[id]) return;
+      const c = grid.querySelector(`:scope > [data-w="${id}"]`),
+        y = c.querySelector(".wbd").scrollTop;
+      c.outerHTML = html[id];
+      const n = grid.querySelector(`:scope > [data-w="${id}"]`);
+      wPlace(n);
+      if (y) n.querySelector(".wbd").scrollTop = y;
+    });
+    WLAST = { grid, pos, top, html };
+    return;
+  }
   // Scrollstand der Kacheln und Fokus über das Neuzeichnen (jede Minute) retten
   const keep = {};
   document
     .querySelectorAll(".wc")
     .forEach((c) => (keep[c.dataset.w] = c.querySelector(".wbd").scrollTop));
   $("#app").innerHTML =
-    (WEDIT ? wEditTop(l) : wTop()) +
-    `<div class="wgrid${WEDIT ? " wedit" : ""}">${l.o
-      .filter((id) => WPOS[id])
-      .map((id) => WCARDS[id][1]())
-      .join("")}</div>`;
+    (WEDIT ? wEditTop(l) : top + bar) +
+    `<div class="wgrid${WEDIT ? " wedit" : ""}">${ids.map((id) => html[id]).join("")}</div>`;
+  if (!WEDIT) WLAST = { grid: $("#app > .wgrid"), pos, top, html };
   document.querySelectorAll(".wc").forEach((c) => {
-    const id = c.dataset.w,
-      [x, y, w, h] = WPOS[id];
-    c.style.gridArea = `${y + 1} / ${x + 1} / span ${h} / span ${w}`;
+    const id = c.dataset.w;
+    wPlace(c);
     if (keep[id]) c.querySelector(".wbd").scrollTop = keep[id];
     if (WEDIT) {
       c.querySelector(".whd").inert = c.querySelector(".wbd").inert = true;
@@ -555,6 +625,7 @@ if (WAND) {
     lastMin = m;
     // 5 Min. unberührt: zurück zu den Kacheln (offene Blätter, z. B. ein Rezept beim Kochen, bleiben)
     if (Date.now() - lastUse > 3e5 && $("#sh").hidden) {
+      if (SEITE) return void (homeApi.openView && homeApi.openView("start"));
       WEDIT = false;
       if (cur !== "uebersicht") location.hash = "#uebersicht";
     }

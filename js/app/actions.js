@@ -318,6 +318,8 @@ const A = {
   },
   async scene(el) {
     let r;
+    el.classList.add('on');
+    setTimeout(() => el.classList.remove('on'), 1500);
     try {
       r = await homeApi.scene(el.dataset.id, S.devices);
     } catch (e) {
@@ -333,16 +335,27 @@ const A = {
     });
     S.log.unshift({ t: hm(), m: r.msg, by: who() });
     S.log = S.log.slice(0, 12);
+    toast(r.msg + ' aktiviert');
+    if (homeApi.live) return void setTimeout(store, 1500); // Lampen melden sich selbst
     save();
     render();
-    toast(r.msg + ' aktiviert');
   },
   dev(el) {
     act(el.dataset.id, 'toggle');
     render();
   },
+  scroom(el) {
+    SCROOM = el.dataset.id;
+    render();
+  },
+  blind(el) {
+    const v = el.dataset.v,
+      id = el.dataset.id;
+    S.devices.filter(d => d.type === 'blind' && !d.na && (!id || d.id === id)).forEach(d => act(d.id, v));
+  },
   temp(el) {
     const d = dev(el.dataset.id);
+    if (!d || d.na || d.target == null) return;
     act(d.id, 'temp', d.target + +el.dataset.v);
     render();
   },
