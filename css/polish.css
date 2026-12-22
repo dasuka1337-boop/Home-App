@@ -740,6 +740,85 @@ input[type='range'] {
 .av3 {
   background: #b0812a;
 }
+.av4 {
+  background: #7a4fb0;
+}
+.av5 {
+  background: #1f7f86;
+}
+.av6 {
+  background: #b5492f;
+}
+.av7 {
+  background: #5c6670;
+}
+/* Personen & Geräte verwalten */
+.ml.pm .av {
+  width: 38px;
+  height: 38px;
+  font-size: 16px;
+  margin: 0;
+}
+.ml.pm > svg {
+  width: 38px;
+  padding: 0 6px;
+  flex: none;
+}
+.ml.pm small {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  opacity: 0.7;
+}
+.ml.pm .grow {
+  min-width: 0;
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+.pcol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  border: 0;
+  padding: 0;
+  margin: 0 0 16px;
+}
+.pcol legend {
+  color: var(--mut);
+  font-weight: 700;
+  font-size: 14px;
+  padding: 0;
+  margin-bottom: 8px;
+}
+.pcol label {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  cursor: pointer;
+}
+.pcol input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+}
+.pcol .av {
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  color: transparent;
+  font-size: 20px;
+}
+.pcol input:checked + .av {
+  color: #fff;
+  box-shadow:
+    0 0 0 3px var(--card),
+    0 0 0 6px var(--ok);
+}
+.pcol input:focus-visible + .av {
+  outline: 2px solid var(--acc);
+  outline-offset: 7px;
+}
 .lfm .av {
   box-shadow: 0 0 0 2px #2a5239;
 }
@@ -1790,4 +1869,11 @@ a.btn {
 }
 .it.past .grow {
   opacity: 0.65;
+}
+/* Kurzmeldung verdeckt keine Knöpfe im Blatt: nur „Rückgängig“ ist antippbar */
+.toast {
+  pointer-events: none;
+}
+.toast button {
+  pointer-events: auto;
 }

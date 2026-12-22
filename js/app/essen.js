@@ -81,7 +81,19 @@ let ETAB = 'plan',
   RFOR = 'any',
   RQ = '',
   RFIL = '';
-const mem = () => S.members || [];
+/* Personen im Haushalt. Gemeinsame Geräte (Rolle „geraet“, z. B. Wanddisplay) zählen nirgends mit:
+   nicht beim Essen, nicht im Putzplan, nicht bei „Für wen“. Alle Einträge: S.members. */
+const isDev = m => !!m && m.role === 'geraet';
+const mem = () => (S.members || []).filter(m => !isDev(m));
+const beide = () => (mem().length > 2 ? 'alle' : 'beide');
+// Farbe des Namens-Kreises: selbst gewählt, sonst nach Reihenfolge
+const avc = m =>
+  m.col >= 0 && m.col < 8
+    ? +m.col
+    : Math.max(
+        0,
+        mem().findIndex(x => x.id === m.id),
+      ) % 4;
 const INGS = [
   ['paprika', 'Paprika', 'paprika(?!pulver)|peperoni'],
   ['zucchini', 'Zucchini'],
@@ -198,9 +210,8 @@ const present = d =>
     .filter(m => !away(d, m.id))
     .map(m => m.id);
 const av = id => {
-  const i = mem().findIndex(m => m.id === id),
-    m = mem()[i];
-  return m ? `<span class="av av${i % 4}" title="${esc(m.name)}">${esc(m.name[0])}</span>` : '';
+  const m = mem().find(x => x.id === id);
+  return m ? `<span class="av av${avc(m)}" title="${esc(m.name)}">${esc(m.name[0])}</span>` : '';
 };
 const hBadge = h => (h == null ? '' : `<span class="hb2 ${h >= 80 ? 'g' : h >= 60 ? 'm' : 'l'}">♥ ${h}</span>`);
 const mealTxt = x => {
@@ -344,7 +355,7 @@ const essRez = () => {
       .map(x => x.r);
   return `<div class="chips">${[
     ['any', 'Alle Rezepte'],
-    ['all', 'Für beide'],
+    ['all', 'Für ' + beide()],
   ]
     .concat(mem().map(m => [m.id, 'Für ' + m.name]))
     .map(
@@ -403,7 +414,7 @@ const prefHtml = m => {
     own = noi.concat(nog).filter(w => !INGS.some(x => x[0] === w)),
     st = w => (nog.includes(w) ? ' nogo' : noi.includes(w) ? ' no' : ''),
     lb = (w, l) => (nog.includes(w) ? '🚫 ' : '') + esc(l);
-  return `<p class="mut" style="margin-top:0">Was ${esc(m.name)} nicht isst. Gilt auch für Rezepte „für beide“.</p><div class="day" style="margin-top:4px">Fleisch, Fisch & Sonstiges</div><div class="chips wrap">${TAGS.map(t => `<button class="chip sm ${(m.no || []).includes(t[0]) ? 'no' : ''}" data-a="pref" data-m="${m.id}" data-id="${t[0]}">${t[2]} ${t[1]}</button>`).join('')}</div>
+  return `<p class="mut" style="margin-top:0">Was ${esc(m.name)} nicht isst. Gilt auch für Rezepte „für ${beide()}“.</p><div class="day" style="margin-top:4px">Fleisch, Fisch & Sonstiges</div><div class="chips wrap">${TAGS.map(t => `<button class="chip sm ${(m.no || []).includes(t[0]) ? 'no' : ''}" data-a="pref" data-m="${m.id}" data-id="${t[0]}">${t[2]} ${t[1]}</button>`).join('')}</div>
 <div class="day">Fisch & Meeresfrüchte einzeln</div><div class="chips wrap">${INGS.filter(t => FISHI.includes(t[0]))
     .map(
       t =>
@@ -672,7 +683,7 @@ let RP = null;
 const rplanHtml = () => {
   const r = rec(RP.id),
     days = Array.from({ length: 21 }, (_, i) => addD(today(), i)),
-    who = [['all', 'Für beide']].concat(mem().map(m => [m.id, 'Für ' + m.name])),
+    who = [['all', 'Für ' + beide()]].concat(mem().map(m => [m.id, 'Für ' + m.name])),
     cur = mealOf(RP.d, RP.w),
     cr = cur && cur.r && rec(cur.r);
   return `<div class="day" style="margin-top:0">Für wen?</div><div class="chips wrap">${who.map(x => `<button class="chip" aria-pressed="${RP.w === x[0]}" data-a="rpw" data-id="${x[0]}">${esc(x[1])}</button>`).join('')}</div>
@@ -947,7 +958,7 @@ const EA = {
     save();
     close();
     render();
-    mealSheet(d, mealOf(d, 'all') ? 'all' : (me() || mem()[0]).id);
+    mealSheet(d, mealOf(d, 'all') ? 'all' : (me() || mem()[0] || { id: 'all' }).id);
   },
   maway(el) {
     const { d, m } = el.dataset;
@@ -958,12 +969,13 @@ const EA = {
     save();
     render();
     let w = el.dataset.w;
-    if (w === 'all' && !mealOf(d, 'all')) w = (me() || mem()[0]).id;
+    if (w === 'all' && !mealOf(d, 'all')) w = (me() || mem()[0] || { id: 'all' }).id;
     if (w !== 'all' && !mem().some(x => x.id === w)) w = 'all';
     mealSheet(d, w);
   },
   pref(el) {
     const m = mem().find(x => x.id === el.dataset.m);
+    if (!m) return close(); // inzwischen auf einem anderen Gerät entfernt
     m.no = m.no || [];
     const t = el.dataset.id;
     m.no = m.no.includes(t) ? m.no.filter(x => x !== t) : m.no.concat(t);
@@ -1019,7 +1031,7 @@ const EA = {
   },
   rtoday(el) {
     const d = today(),
-      w = mealOf(d, 'all') || mem().every(m => !mealOf(d, m.id)) ? 'all' : (me() || mem()[0]).id;
+      w = mealOf(d, 'all') || mem().every(m => !mealOf(d, m.id)) ? 'all' : (me() || mem()[0] || { id: 'all' }).id;
     setMeal(d, w, { r: el.dataset.id });
     save();
     close();
@@ -1171,6 +1183,7 @@ const EA = {
     const m = mem().find(x => x.id === el.dataset.m),
       w = el.dataset.id;
     // nichts → lieber nicht → No-Go → nichts
+    if (!m) return close(); // inzwischen auf einem anderen Gerät entfernt
     const soft = (m.noi || []).includes(w),
       hard = (m.nog || []).includes(w);
     m.noi = (m.noi || []).filter(x => x !== w);
@@ -1181,9 +1194,9 @@ const EA = {
     prefRe(m);
   },
   prefadd(el) {
-    const m = mem().find(x => x.id === el.dataset.m),
-      i = $('#noi-' + m.id),
-      w = (i.value || '').trim();
+    const m = mem().find(x => x.id === el.dataset.m);
+    if (!m) return close(); // inzwischen auf einem anderen Gerät entfernt
+    const w = ($('#noi-' + m.id).value || '').trim();
     if (!w) return;
     m.noi = m.noi || [];
     if (!m.noi.concat(m.nog || []).some(x => x.toLowerCase() === w.toLowerCase())) m.noi.push(w);

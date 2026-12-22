@@ -48,7 +48,11 @@ const A = {
   more() {
     openSheet(
       'Einstellungen',
-      `<div class="day" style="margin-top:0">Personen</div><p class="mut">Du bist <b>${esc(who() || 'noch niemand')}</b>. Im Haushalt: ${(S.members || []).map(m => esc(m.name) + ' (' + esc(ROLES[m.role] || m.role) + ')').join(', ')}</p><button class="btn w" data-a="whoami">Person wechseln</button>${mem()
+      `<div class="day" style="margin-top:0">Personen</div><p class="mut">Du bist <b>${esc(who() || 'noch niemand')}</b>. Im Haushalt: ${mem()
+        .map(m => esc(m.name))
+        .join(
+          ', ',
+        )}</p><button class="btn p w" data-a="pers" style="margin-bottom:8px">👥 Personen & Geräte verwalten</button><button class="btn w" data-a="whoami">Person wechseln</button>${mem()
         .map(
           m =>
             `<button class="btn w" data-a="prefs" data-id="${esc(m.id)}" style="margin-top:8px">🍽 Essensvorlieben ${esc(m.name)}</button>`,
@@ -216,9 +220,9 @@ const A = {
       const m = me();
       H.push({ id: uid(), t: t.id, title: t.title, by: who(), byId: m ? m.id : '', date: today() });
       if (H.length > 300) H.splice(0, H.length - 300);
-      if (t.rot && S.members && S.members.length) {
+      if (t.rot && mem().length) {
         t.asPrev = t.as;
-        const L = S.members,
+        const L = mem(),
           i = Math.max(
             0,
             L.findIndex(x => x.id === (m ? m.id : t.as)),
@@ -264,7 +268,7 @@ const A = {
   },
   tas(el) {
     const t = S.tasks.find(x => x.id === el.dataset.id),
-      L = S.members || [];
+      L = mem();
     const st = [{ rot: true, as: (me() || L[0] || {}).id || '' }].concat(
       L.map(m => ({ rot: false, as: m.id })),
       [{ rot: false, as: '' }],

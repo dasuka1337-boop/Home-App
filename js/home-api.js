@@ -1,7 +1,7 @@
 /* Smart-Home-Adapter für Forest Wohnung.
    Einheitliche Schnittstelle: send(device, action, value) -> Promise<{ ok, patch, msg }>
-     device: Gerätezustand aus der App, z. B. { id, type, room, name, on, val, target, pos, locked }
-     action: 'toggle' (Licht/Schloss), 'dim' (0-100), 'temp' (Zieltemperatur °C), 'pos' (Rollladen 0-100)
+     device: Gerätezustand aus der App, z. B. { id, type, room, name, on, val, target, pos }
+     action: 'toggle' (Licht), 'dim' (0-100), 'temp' (Zieltemperatur °C), 'pos' (Rollladen 0-100)
      patch:  neuer (Teil-)Zustand des Geräts, msg: Text fürs Aktivitätsprotokoll
    Zusätzlich (für Dashboard-Kacheln):
      sensors() -> Promise<{ power: { now: W, today: kWh, hours: [24 x kWh] }, air: [{ room, co2, hum, temp }] }>
@@ -20,9 +20,6 @@
         if (action === 'toggle' && d.type === 'light') {
           p = { on: !d.on };
           m = n + (p.on ? 'an' : 'aus');
-        } else if (action === 'toggle' && d.type === 'lock') {
-          p = { locked: !d.locked };
-          m = n + (p.locked ? 'verriegelt' : 'entriegelt');
         } else if (action === 'dim') {
           p = { val: +value, on: +value > 0 };
           m = n + value + ' %';
@@ -103,7 +100,7 @@
       id: 'aus',
       name: 'Alles aus',
       icon: 'power',
-      apply: d => (d.type === 'light' ? { on: false } : d.type === 'lock' ? { locked: true } : null),
+      apply: d => (d.type === 'light' ? { on: false } : null),
     },
   ];
 

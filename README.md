@@ -37,6 +37,7 @@ Installation und Offline-Modus brauchen HTTPS oder `localhost`.
 | `js/app/dashboard.js` | Übersicht-Kacheln (`WIDGETS`), Putzplan-Statistik |
 | `js/app/ui.js` | Haptik, Personen, Formulare (`F`), Rendering, Teilen, Erinnerungen |
 | `js/app/actions.js` | Aktionen `A` – alles, was über `data-a="…"` angetippt wird |
+| `js/app/personen.js` | Personen & Geräte verwalten: hinzufügen, bearbeiten, entfernen, „Wer bist du?“ |
 | `js/app/zwei.js` | „Wir zwei“: Momente-Tagebuch mit Kalender und Zählern, gemeinsame Ideenliste |
 | `js/app/claude.js` | Rezept übernehmen aus Link, Text oder Foto – mit Claude oder dem eingebauten Erkenner |
 | `js/vendor/anthropic-sdk.js` | Offizielle Anthropic-Bibliothek, gebündelt, wird erst bei Bedarf geladen (Lizenzen: `js/vendor/LICENSES.txt`) |
@@ -113,7 +114,22 @@ Regeln: `{ "rules": { "homes": { "$code": { ".read": true, ".write": true } } } 
 - Wir zwei: ein Tipp trägt einen Moment ein (Datum und Notiz freiwillig, nachträglich über den
   Kalender), Zähler pro Woche/Monat/Jahr; Ideenliste zum Abhaken mit Zufalls-Idee.
   Gespeichert in `S.moments` und `S.bucket`.
-- Personen in `S.members` (`{ id, name, role, no, noi }`), Rollen in `ROLES` (derzeit `user`).
+- Personen und Geräte in `S.members` (`{ id, name, role, col, no, noi }`), verwalten unter **Einstellungen →
+  Personen & Geräte verwalten** (alle dürfen alles ändern, auch am Wanddisplay; kein Passwortschutz). Rollen in `ROLES`:
+  `user` = Person, `geraet` = gemeinsames Gerät (z. B. Wanddisplay), zählt nicht bei Essen, Putzplan und
+  „Für wen“. Im Code: `mem()` = nur Personen, `S.members` = alle, `me()` = Person an diesem Gerät, `ich()` =
+  Person oder Gerät.
+- Wird eine Person entfernt (oder zum Gerät), gehen ihre Wechsel-Aufgaben an die nächste Person, feste
+  Aufgaben und Termine an alle; ihre Essensplanung ab dieser Woche entfällt.
+
+## Wanddisplay (`?wand`)
+
+Kachel-Ansicht für das Shelly Wall Display XL (`js/app/wand.js`, `css/wand.css`), optional `&dunkel`/`&hell`.
+Mit dem Haushalt verbinden: **Personen & Geräte → Link fürs Wanddisplay kopieren** (`?haushalt=CODE&wand`).
+
+- Eintrag antippen = bearbeiten, „+“ = hinzufügen, Kachel-Titel = ganzer Bereich, Person antippen = isst mit/weg.
+- Zahnrad → **Ansicht anpassen**: Kacheln verschieben, breit/hoch, ausblenden. Raster 4 × 2, gespeichert in
+  `S.wand` und mit allen Wanddisplays im Haushalt geteilt.
 
 ## Claude verbinden (Rezepte aus Link, Text oder Foto)
 

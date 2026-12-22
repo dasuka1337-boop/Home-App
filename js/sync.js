@@ -49,7 +49,11 @@ window.HomeSync = (function () {
     const q = new URLSearchParams(location.search).get('haushalt');
     if (q && /^[a-z0-9]{8,40}$/i.test(q)) {
       localStorage.setItem(CODE_KEY, q.toLowerCase());
-      history.replaceState(null, '', location.pathname + location.hash); // Code nicht in der Adresszeile lassen
+      // Code nicht in der Adresszeile lassen, anderes (z. B. ?wand) behalten
+      const p = new URLSearchParams(location.search);
+      p.delete('haushalt');
+      const r = p.toString().replace(/=(?=&|$)/g, '');
+      history.replaceState(null, '', location.pathname + (r ? '?' + r : '') + location.hash);
     }
     code = localStorage.getItem(CODE_KEY);
   } catch (e) {}

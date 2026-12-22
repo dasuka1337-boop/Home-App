@@ -74,12 +74,8 @@ const seed = () => {
       { id: 'h2', type: 'heat', room: 'Schlafzimmer', name: 'Thermostat', cur: 18.2, target: 18 },
       { id: 'b1', type: 'blind', room: 'Wohnzimmer', name: 'Rollladen', pos: 100 },
       { id: 'b2', type: 'blind', room: 'Schlafzimmer', name: 'Rollladen', pos: 40 },
-      { id: 'd1', type: 'lock', room: 'Flur', name: 'Haustür', locked: true },
     ],
-    log: [
-      { t: '07:12', m: 'Haustür: verriegelt' },
-      { t: '06:45', m: 'Schlafzimmer Rollladen: 40 %' },
-    ],
+    log: [{ t: '06:45', m: 'Schlafzimmer Rollladen: 40 %' }],
   };
 };
 let S;
@@ -134,8 +130,13 @@ const migR = (add = true) => {
 if (!(window.HomeSync && HomeSync.configured())) migR();
 /* Personen-Anpassungen erst NACH dem Abgleich mit dem Netz – sonst überschreibt ein veraltetes Handy neuere Vorlieben */
 const migM = () => {
-  let ch = false;
-  (S.members || []).forEach(m => {
+  let ch = devFix();
+  // Die Demo-Haustür gibt es nicht mehr (kein Türschloss in der Wohnung)
+  if ((S.devices || []).some(d => d.type === 'lock')) {
+    S.devices = S.devices.filter(d => d.type !== 'lock');
+    ch = true;
+  }
+  mem().forEach(m => {
     if (m.name === 'Geraldine') {
       m.name = 'Géraldine';
       ch = true;
@@ -147,7 +148,6 @@ const migM = () => {
   });
   return ch;
 };
-if (!(window.HomeSync && HomeSync.configured())) migM();
 const store = () => {
   try {
     localStorage.setItem(K, JSON.stringify(S));

@@ -40,10 +40,11 @@ document.addEventListener('submit', e => {
   const f = e.target,
     k = f.dataset.form;
   if (!F[k]) return;
-  hap('success');
   const d = Object.fromEntries(new FormData(f));
   if (F[k].f.some(x => x[4] && !String(d[x[0]] || '').trim())) return;
-  const nx = F[k].ok(d); // darf eine Funktion zurückgeben, die nach dem Schliessen läuft
+  const nx = F[k].ok(d); // darf eine Funktion zurückgeben, die nach dem Schliessen läuft; false = Eingabe passt nicht
+  if (nx === false) return;
+  hap('success');
   save();
   close(typeof nx === 'function' ? nx : undefined);
   render();
@@ -186,9 +187,9 @@ Promise.resolve()
   .catch(() => {});
 loadSens();
 setInterval(loadSens, 30000);
-if (!me() && !WAND)
+if (!ich() && !WAND)
   setTimeout(() => {
-    if (!me() && $('#sh').hidden) pickWho();
+    if (!ich() && $('#sh').hidden) pickWho();
   }, 1200);
 /* Blatt per Wischen nach unten schliessen */
 {
