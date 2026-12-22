@@ -79,24 +79,24 @@ const QUICK = [
 const IST = { neu: 'Neu', geplant: 'Geplant', fertig: 'Fertig' },
   NAME = 'forestHome.name',
   VOTED = 'forestHome.voted';
-/* ---- Personen & Rollen ---- */
-const ROLES = { user: 'Mitglied' }; /* weitere Rollen hier ergaenzen, z. B. admin, gast */
+/* ---- Personen & Rollen ---- (Verwalten: personen.js) */
+const ROLES = { user: 'Mitglied', geraet: 'Gerät' }; /* geraet = gemeinsames Gerät, zählt nicht als Person */
 const ME = 'forestHome.me';
-const me = () => {
+// Wer oder was dieses Gerät ist (Person oder gemeinsames Gerät)
+const ich = () => {
   let id;
   try {
     id = localStorage.getItem(ME);
   } catch (e) {}
   return (S.members || []).find(m => m.id === id) || null;
 };
-const who = () => (me() || {}).name || '';
+// Nur wenn hier eine Person ausgewählt ist
+const me = () => {
+  const m = ich();
+  return isDev(m) ? null : m;
+};
+const who = () => (ich() || {}).name || '';
 const von = (n, pre = 'von ') => (n ? `<div class="mut by">${pre}${esc(n)}</div>` : '');
-const pickWho = () =>
-  openSheet(
-    'Wer bist du?',
-    `<p class="mut">Damit alle sehen, wer was gemacht hat. Wird nur auf diesem Gerät gemerkt.</p>${(S.members || []).map(m => `<button class="ml" data-a="iam" data-id="${m.id}">${ic('user')}${esc(m.name)}<span class="mut" style="margin-left:auto">${esc(ROLES[m.role] || m.role)}</span></button>`).join('')}<div class="day">Jemand anderes</div><form data-form="member">${F.member.f.map(field).join('')}<button class="btn p w" type="submit">Hinzufügen</button></form>`,
-    1,
-  );
 const voted = () => {
   try {
     return JSON.parse(localStorage.getItem(VOTED)) || [];
@@ -167,7 +167,7 @@ const F = {
           ['y', 'jährlich'],
         ],
       ],
-      ['for', 'Für wen', 'select', '', 0, () => [['', 'Alle']].concat((S.members || []).map(m => [m.id, m.name]))],
+      ['for', 'Für wen', 'select', '', 0, () => [['', 'Alle']].concat(mem().map(m => [m.id, m.name]))],
       ['rem', 'Erinnerung', 'select', '', 0, () => REM.map(r => [r[0], r[1]])],
       ['note', 'Notiz (optional)', 'text', ''],
     ],
@@ -287,7 +287,7 @@ const F = {
           [
             ['rot', 'Im Wechsel'],
             ['all', 'Alle'],
-          ].concat((S.members || []).map(m => [m.id, m.name])),
+          ].concat(mem().map(m => [m.id, m.name])),
       ],
     ],
     e: {
@@ -299,7 +299,7 @@ const F = {
     ok: d => {
       const t = d.id && S.tasks.find(x => x.id === d.id),
         rot = d.as === 'rot',
-        as = rot ? (me() || S.members[0] || {}).id || '' : d.as === 'all' ? '' : d.as;
+        as = rot ? (me() || mem()[0] || {}).id || '' : d.as === 'all' ? '' : d.as;
       if (t) {
         // Im Wechsel bleibt, wer gerade dran ist
         Object.assign(t, { title: d.title.trim(), freq: d.freq, as: rot && t.rot ? t.as : as, rot });
@@ -342,17 +342,6 @@ const F = {
     ok: d => {
       const l = S.lists.find(x => x.id === S.cur);
       if (l) l.name = d.name.trim();
-    },
-  },
-  member: {
-    t: 'Person hinzufügen',
-    f: [['name', 'Name', 'text', '', 1]],
-    ok: d => {
-      const m = { id: uid(), name: d.name.trim(), role: 'user' };
-      (S.members = S.members || []).push(m);
-      try {
-        localStorage.setItem(ME, m.id);
-      } catch (e) {}
     },
   },
 };
@@ -460,7 +449,7 @@ const route = () => {
   return modules.some(m => m.id === h) ? h : 'uebersicht';
 };
 const render = () => {
-  if (WAND) return wandRender();
+  if (WAND && wandHome()) return wandRender();
   const m = modules.find(x => x.id === cur);
   const home = cur === 'uebersicht',
     h = new Date().getHours();
@@ -472,7 +461,7 @@ const render = () => {
     : 'Forest Wohnung';
   document.title = m.title + ' – Forest Wohnung';
   const bk = $('#hbk');
-  bk.hidden = TABS.includes(cur);
+  bk.hidden = TABS.includes(cur) && !WAND;
   bk.innerHTML = ic('back');
   const hg = $('#hg');
   hg.hidden = !home;

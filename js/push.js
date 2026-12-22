@@ -58,7 +58,7 @@ window.HomePush = (function () {
     return new Promise(res => {
       pt = setTimeout(() => {
         if (!enabled() || blocker()) return res(true);
-        enable((api.getMember && api.getMember()) || JSON.parse(localStorage.getItem(KEY + '.m') || 'null'), true).then(
+        enable(api.getMember ? api.getMember() : JSON.parse(localStorage.getItem(KEY + '.m') || 'null'), true).then(
           () => res(true),
           () => res(false),
         );
@@ -132,10 +132,10 @@ window.HomePush = (function () {
   }
 
   /* Zuständige Person aktualisieren, falls am Gerät gewechselt wird */
-  async function refresh(member) {
+  async function refresh(member, quiet) {
     if (enabled() && !blocker())
       try {
-        await enable(member);
+        await enable(member, quiet);
       } catch (e) {}
   }
 
@@ -144,7 +144,7 @@ window.HomePush = (function () {
     try {
       if (!enabled() || blocker() || Notification.permission !== 'granted') return;
       if (localStorage.getItem(KEY + '.tz') === tz()) return;
-      enable((api.getMember && api.getMember()) || JSON.parse(localStorage.getItem(KEY + '.m') || 'null'), true).catch(
+      enable(api.getMember ? api.getMember() : JSON.parse(localStorage.getItem(KEY + '.m') || 'null'), true).catch(
         () => {},
       );
     } catch (e) {}

@@ -182,12 +182,12 @@ const WIDGETS = [
         'Schnellschalter',
         'steuerung',
         'Steuerung',
-        ['l1', 'l2', 'd1']
-          .map(id => {
-            const d = dev(id);
-            if (!d) return '';
-            const on = d.type === 'lock' ? d.locked : d.on;
-            return `<div class="it"><span class="grow">${esc(d.name)} <span class="mut">· ${esc(d.room)}</span></span><span class="mut">${d.type === 'lock' ? (on ? 'zu' : 'offen') : on ? 'an' : 'aus'}</span>${sw(on, 'dev', id, d.name)}</div>`;
+        S.devices
+          .filter(d => d.type === 'light')
+          .slice(0, 3)
+          .map(d => {
+            const on = d.on;
+            return `<div class="it"><span class="grow">${esc(d.name)} <span class="mut">· ${esc(d.room)}</span></span><span class="mut">${on ? 'an' : 'aus'}</span>${sw(on, 'dev', d.id, d.name)}</div>`;
           })
           .join(''),
       ),
@@ -264,7 +264,7 @@ const taskStats = () => {
   const H = S.history || [],
     w = wk(today()),
     m = today().slice(0, 7),
-    L = S.members || [];
+    L = mem();
   if (!L.length) return '';
   const cnt = f =>
     L.map(x => ({ n: x.name, c: H.filter(h => (h.byId ? h.byId === x.id : h.by === x.name) && f(h)).length }));

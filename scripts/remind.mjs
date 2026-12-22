@@ -174,6 +174,8 @@ function clock(tz) {
 }
 
 function dueFor(s, tz) {
+  // Person inzwischen entfernt oder als gemeinsames Gerät eingetragen: wie ein Handy ohne Person behandeln
+  if (s.member && !S.members.some(m => m.id === s.member && m.role !== 'geraet')) s = { ...s, member: '', name: '' };
   const { today: TODAY, min: MIN } = clock(tz);
   const P = prefsOf(s);
   const z = tz.replace(/[^A-Za-z0-9]/g, '_');

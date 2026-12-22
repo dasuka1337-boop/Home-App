@@ -1,9 +1,9 @@
 /* Wanddisplay (?wand): Querformat für das Shelly Wall Display XL (1280 × 752 px).
    Ganze Fläche ohne Scrollen; passt auch, wenn Home Assistant oben eine Leiste zeigt (≈ 1280 × 696). */
-:root.wand[data-wtheme="dark"] {
+:root[data-wtheme="dark"] {
   color-scheme: dark;
 }
-:root.wand[data-wtheme="light"] {
+:root[data-wtheme="light"] {
   color-scheme: light;
 }
 .wand body {
@@ -132,30 +132,9 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 1.12fr 1.12fr 0.86fr 1.02fr;
-  grid-template-rows: 1fr 1fr;
-  grid-template-areas:
-    "ag es ek st"
-    "ag au ek kl";
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
   gap: 12px;
-}
-.wc.ag {
-  grid-area: ag;
-}
-.wc.es {
-  grid-area: es;
-}
-.wc.au {
-  grid-area: au;
-}
-.wc.ek {
-  grid-area: ek;
-}
-.wc.st {
-  grid-area: st;
-}
-.wc.kl {
-  grid-area: kl;
 }
 .wc {
   display: flex;
@@ -203,9 +182,14 @@
 .wbd {
   flex: 1;
   min-height: 0;
-  overflow: hidden;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
   display: flex;
   flex-direction: column;
+}
+.wbd > * {
+  flex-shrink: 0;
 }
 .wday {
   display: flex;
@@ -469,6 +453,213 @@
   margin: 8px 0 0;
 }
 
+/* Bedienen: Titel öffnet den Bereich, „+“ fügt hinzu, Zahnrad oben */
+.wgo {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: inherit;
+  text-decoration: none;
+}
+.wgo svg {
+  width: 20px;
+  height: 20px;
+  color: var(--ok);
+}
+.wadd {
+  width: 44px;
+  height: 40px;
+  margin-right: -6px;
+  border: 0;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--okbg);
+  color: var(--ok);
+}
+.wadd svg {
+  width: 22px;
+  height: 22px;
+}
+a.wmore {
+  display: block;
+  padding: 10px 0;
+  color: var(--ok);
+  text-decoration: none;
+}
+.wit .grow[data-a],
+.wmeal[data-a] {
+  cursor: pointer;
+}
+.wit .grow[data-a]:active,
+.wmeal[data-a]:active,
+.wadd:active,
+.wp:active {
+  opacity: 0.55;
+}
+button.wp {
+  background: none;
+  border: 0;
+  color: inherit;
+  text-align: left;
+  min-height: 44px;
+  padding: 0;
+}
+.wgear {
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: #fff;
+  background: #ffffff1c;
+}
+.wgear svg {
+  width: 24px;
+  height: 24px;
+}
+
+/* Etwas dichter, damit kleine Kacheln trotz Knöpfen im Titel ohne Scrollen passen */
+.whd {
+  margin: -6px 0 2px;
+}
+.wc:not(.h2) .wday {
+  margin: 6px 0 0;
+}
+.wc:not(.h2) .wmeal {
+  min-height: 44px;
+  padding: 4px 12px;
+  margin-top: 5px;
+}
+.wc:not(.h2) .wit {
+  min-height: 44px;
+  padding: 2px 0;
+}
+.wc:not(.h2) .wmore {
+  padding: 4px 0;
+}
+.wc:not(.h2) .wscn {
+  height: 44px;
+}
+.wair {
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  gap: 6px;
+  font-size: 13px;
+}
+.wair .wtemp {
+  font-size: 16px;
+}
+.wair > b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Breite Kacheln: Einträge zweispaltig */
+.wc.w2 .wbd {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 22px;
+  align-content: start;
+}
+.wc.w2 .wday,
+.wc.w2 .wmore,
+.wc.w2 .wnone,
+.wc.w2 .wempty,
+.wc.w2 .wscns,
+.wc.w2 .wpw,
+.wc.w2 .wbars {
+  grid-column: 1 / -1;
+}
+.wc.w2 .wscns {
+  grid-template-columns: repeat(4, 1fr);
+}
+.wc.w2 .wbars {
+  height: 90px;
+}
+
+/* Ansicht anpassen */
+.wetit {
+  font-size: 24px;
+}
+.wetop .wchip {
+  border: 0;
+  color: #fff;
+  min-height: 44px;
+}
+.wetop .wchip.warn {
+  color: #2a1d02;
+}
+.wehint {
+  align-self: center;
+  font-size: 15px;
+  opacity: 0.75;
+}
+.wedit .wc {
+  position: relative;
+}
+.wedit .whd,
+.wedit .wbd {
+  opacity: 0.07;
+}
+.wov {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 2px dashed var(--ok);
+  border-radius: 20px;
+}
+.wov b {
+  font-size: 19px;
+}
+.wov div {
+  display: flex;
+  gap: 10px;
+}
+.wov button {
+  min-width: 92px;
+  height: 50px;
+  padding: 0 14px;
+  border-radius: 15px;
+  border: 1px solid var(--line);
+  border-bottom-width: 3px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+}
+.wov button[data-a="wmv"] {
+  font-size: 26px;
+  line-height: 1;
+}
+.wov button[aria-pressed="true"] {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: var(--card);
+}
+
+/* Normale Seiten am Wanddisplay: breiter als am Handy */
+.wpage main,
+.wpage nav > div {
+  max-width: 900px;
+}
+.wpage .pn {
+  max-width: 760px;
+}
+.wand .pn {
+  max-width: 720px;
+}
+
 /* Wenn Home Assistant oben seine Leiste zeigt (Höhe ≈ 696 px): etwas dichter */
 @media (max-height: 730px) {
   .wand main {
@@ -507,5 +698,19 @@
   }
   .wair {
     min-height: 34px;
+  }
+  .wc:not(.h2) .wmeal {
+    min-height: 38px;
+    padding: 2px 10px;
+    margin-top: 4px;
+  }
+  .wc:not(.h2) .wday {
+    margin-top: 4px;
+  }
+  .wc:not(.h2) .wit {
+    min-height: 40px;
+  }
+  .wc:not(.h2) .wscn {
+    height: 40px;
   }
 }
