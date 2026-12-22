@@ -133,6 +133,8 @@ Guthaben, unabhängig vom Claude-Abo). Der Schlüssel bleibt **nur auf diesem Ha
 
 ## Wohnungssteuerung anbinden
 
+Ausführliche Übergabe für die Home-Assistant-Seite: [docs/ANBINDUNG.md](docs/ANBINDUNG.md).
+
 Alle Geräteaktionen laufen über `homeApi.send(device, action, value)` → `{ ok, patch, msg }`.
 Standard ist der Demo-Adapter `mock`. Für echte Geräte in `js/config.js` `mode: 'http'` und
 `baseUrl` setzen. Das Backend bietet dann:
