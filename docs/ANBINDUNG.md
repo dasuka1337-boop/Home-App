@@ -28,7 +28,7 @@ ist für alle im Internet lesbar, also kein Token in `HOME_CONFIG.token` committ
 | --- | --- | --- |
 | `send(device, action, value)` | `{ ok, patch, msg }` | bei jedem Tipp (`act()` in `js/app/state.js`) |
 | `sensors()` | `{ power, air }` | beim Start, dann alle 30 s |
-| `scenes()` | `[{ id, name, icon }]` | einmal beim Start |
+| `scenes()` | `[{ id, name, icon, room }]` (ohne `room` = ganze Wohnung) | einmal beim Start |
 | `scene(id, devices)` | `{ ok, patches: [{ id, patch }], msg }` | Tipp auf eine Szene |
 
 - `patch` enthält die geänderten Gerätefelder und wird in das Gerät übernommen. `msg` landet im
@@ -83,7 +83,7 @@ Wanddisplay zeigt fest `l1`, `l2` und `d1` (`wSteuerung()`, `wTop()` in `js/app/
 - `scenes()` muss **immer ein Array** liefern, auch im Fehlerfall (`[]`). Ein Fehlerobjekt lässt das
   Wanddisplay abstürzen.
 - `icon` ist ein Name aus `P` in `js/app/core.js` (z. B. `sun`, `moon`, `film`, `power`), sonst
-  erscheint eine Lampe. Das Wanddisplay zeigt die ersten vier Szenen.
+  erscheint eine Lampe. Das Wanddisplay zeigt die ersten sechs Szenen ohne `room` als Leiste.
 
 ## 3. HTTP-Schnittstelle (vorhandener Modus `http`)
 
@@ -105,6 +105,38 @@ POST {baseUrl}/scenes/{id}            (ohne Body)                       -> { ok,
   Status nicht: bei Fehlern `{}` bzw. `[]` liefern oder den Adapter absichern.
 - Das Backend muss CORS samt `OPTIONS`-Vorabfrage beantworten: Origin
   `https://dasuka1337-boop.github.io`, Header `Authorization` und `Content-Type`.
+
+### Adapter `ha` (seit 1.20.0)
+
+Liegt die App auf Home Assistant (`<config>/www/home-app/`, Karten-URL `/local/home-app/index.html?wand`),
+schaltet sie selbst auf den Adapter `ha` um. Auf GitHub Pages und den Handys bleibt alles wie bisher (`mock`).
+
+- **Kein Token:** Die App benutzt die angemeldete Verbindung der HA-Seite, in der die Karte liegt
+  (`window.parent.hassConnection`). Es gelten die Rechte des dort angemeldeten Benutzers.
+- **Geräte** stehen in `ha.json` neben `index.html`, nur auf HA (in `.gitignore`), Vorlage
+  `docs/ha.beispiel.json`. Bisher: `devices` vom Typ `light`, `air` mit Thermostaten (Temperatur, Feuchte).
+- Der Zustand kommt nur von HA (`subscribe_entities`). Unbekannt heisst „nicht erreichbar“, nie „aus“.
+- `devices` und `log` werden dort nicht mit den Handys geteilt (`HOME_LIVE` in `js/sync.js`).
+- Updates: Dateien neu nach HA kopieren, `ha.json` behalten.
+
+Einträge in `ha.json` (seit 1.21.0, Vorlage `docs/ha.beispiel.json`):
+
+- `devices`: `type` ist `light`, `heat` (`climate.*`) oder `blind` (`cover.*`, 100 = offen). Heisst `name` wie
+  `room`, steht das Gerät für den ganzen Raum. `of` nennt die Lampen einer Gruppe: sind alle weg, gilt die Gruppe
+  als nicht erreichbar (Hue meldet sie sonst weiter als „an“). `sub: true` = nur auf der Seite „Steuerung“.
+- `scenes`: `entity` ist eine Szene oder ein Skript. Szenen für die ganze Wohnung sind am besten Skripte in HA.
+- `notes`: Hinweistext unter „light“, „heat“ oder „blind“; ohne Geräte und ohne Hinweis entfällt der Abschnitt.
+- `power`: `{ "now": "sensor.…" (W oder kW), "energy": "sensor.…" (Zählerstand mit Statistik) }`, optional.
+- `views`: `{ "licht": "<path der Ansicht>", … }`, optional. Titel und Reiter (`licht`, `klima`, `storen`,
+  `energie`, `protokoll`) öffnen dann diese Ansicht desselben HA-Dashboards statt der Seite in der App.
+- `?wand&seite=licht` (`klima`, `storen`, `energie`, `protokoll`) zeigt nur diese Detailseite, gedacht als
+  Webseiten-Karte in einer eigenen Ansicht. `views.start` ist die Ansicht, zu der sie nach 5 Minuten zurückkehrt.
+- `zones`: `{ "Wohnen & Essen": ["Wohnzimmer", "Esszimmer"] }`, optional: Räume hinter einem Szenen-Bereich, der
+  selbst kein Raum ist. Danach richten sich die Lampen auf der Seite „Licht“.
+- Am Handy (kurze Bildschirmseite unter 600 px) zeigt `?wand` die normale App statt der Kacheln.
+- Thermostate: `temp` und `humid` (optional) sind die Fühler für den 24-Stunden-Verlauf.
+- Das Protokoll auf der Seite „Aktivität“ kommt über `history()` aus dem Logbuch von HA.
+- Solltemperaturen gehen erst 0,8 s nach dem letzten Tipp hinaus, damit mehrere Tipps ein Funkbefehl sind.
 
 ## 4. Konfiguration (`js/config.js`)
 
@@ -153,7 +185,7 @@ der App nie an, auch `cur` der Thermostate bleibt stehen. Mit HA ist HA die einz
 
 Adresse: `https://dasuka1337-boop.github.io/Home-App/?wand`, optional `&dunkel` oder `&hell`.
 Ausgelegt auf 1280 × 752 px (Shelly Wall Display XL) ohne Scrollen, auch bei 696 px Höhe unter der
-HA-Leiste. Zeigt Termine, Essen, Aufgaben, Einkauf, Szenen/Licht und Klima/Strom.
+HA-Leiste. Zeigt Termine, Essen, Aufgaben, Einkauf, Szenen, Licht/Storen und Klima/Strom.
 
 Als Webseiten-Karte, am besten allein in einer Ansicht vom Typ „Panel“:
 

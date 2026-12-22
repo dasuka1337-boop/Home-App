@@ -7,8 +7,9 @@
   color-scheme: light;
 }
 .wand body {
-  height: 100vh;
-  height: 100dvh;
+  zoom: var(--wz, 1);
+  height: calc(100vh / var(--wz, 1));
+  height: calc(100dvh / var(--wz, 1));
   overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
@@ -25,6 +26,21 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+/* Wanddisplays haben schwache Grafik: keine Unschärfe, kurze Übergänge */
+:is(.wand, .wpage) *,
+:is(.wand, .wpage) *::before,
+:is(.wand, .wpage) *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  transition-duration: 0.1s !important;
+}
+:is(.wand, .wpage) .pn {
+  animation-duration: 0.12s !important;
+}
+.wand .wc {
+  box-shadow: none;
 }
 
 /* Kopfzeile */
@@ -366,45 +382,110 @@
   border-color: var(--ok);
 }
 
-/* Szenen & Licht */
-.wscns {
+/* Szenenleiste */
+.wbar {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-bottom: 4px;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 10px;
+  flex: none;
 }
 .wscn {
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 48px;
-  padding: 0 12px;
-  border-radius: 14px;
+  justify-content: center;
+  gap: 10px;
+  height: 58px;
+  padding: 0 10px;
+  border-radius: 18px;
   border: 1px solid var(--line);
   border-bottom-width: 3px;
-  background: var(--inp);
-  font-size: 15px;
+  background: var(--card);
+  font-size: 17px;
   font-weight: 700;
-  text-align: left;
   line-height: 1.1;
+  white-space: nowrap;
 }
 .wscn svg {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
+  flex: none;
   color: var(--accink);
 }
 .wscn:active {
   transform: translateY(2px);
-  border-bottom-width: 1px;
 }
-.wsw {
-  min-height: 46px;
+.wscn.on {
+  background: var(--accbg);
+  border-color: var(--acc);
 }
-.wsw > svg {
+
+/* Licht: Raumknöpfe */
+.wlts {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: minmax(36px, 1fr);
+  gap: 6px;
+}
+.wlt {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--inp);
+  text-align: left;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.wlt span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wlt small {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--mut);
 }
-.wsw.on > svg {
-  color: var(--acc);
+.wlt.on {
+  background: var(--accbg);
+  border-color: var(--acc);
+}
+.wlt.on small {
+  color: var(--accink);
+}
+.wlt:disabled {
+  opacity: 0.5;
+  border-style: dashed;
+}
+.wlt:active {
+  transform: scale(0.97);
+}
+.wbl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 14px;
+}
+.wbl .ib {
+  height: 38px;
+}
+.wbl > svg {
+  width: 20px;
+  height: 20px;
+  color: var(--ok);
+}
+.wbl b {
+  flex: 1;
+}
+.wsoll {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ok);
 }
 
 /* Klima & Strom */
@@ -651,10 +732,22 @@ button.wp {
 /* Normale Seiten am Wanddisplay: breiter als am Handy */
 .wpage main,
 .wpage nav > div {
-  max-width: 900px;
+  max-width: 1240px;
 }
 .wpage .pn {
   max-width: 760px;
+}
+.wpage nav > div,
+.wpage body > header {
+  background: var(--g);
+}
+.wpage .stsc .scn {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.wpage .strow {
+  min-height: 54px;
+  padding-top: 4px;
+  padding-bottom: 4px;
 }
 .wand .pn {
   max-width: 720px;
@@ -691,10 +784,7 @@ button.wp {
     margin-top: 5px;
   }
   .wscn {
-    height: 44px;
-  }
-  .wsw {
-    min-height: 42px;
+    height: 50px;
   }
   .wair {
     min-height: 34px;
@@ -710,7 +800,555 @@ button.wp {
   .wc:not(.h2) .wit {
     min-height: 40px;
   }
-  .wc:not(.h2) .wscn {
-    height: 40px;
+}
+
+/* ---- Lesbar aus Distanz, Antippbares als Fläche ---- */
+.whd {
+  gap: 8px;
+  margin: -4px -4px 4px;
+}
+.wgo {
+  min-height: 46px;
+  padding: 0 6px 0 12px;
+  border-radius: 15px;
+  background: var(--okbg);
+}
+.wgo > svg {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+.wgo h3 {
+  font-size: 20px;
+  white-space: nowrap;
+}
+.wgo:active {
+  background: var(--line);
+}
+.wfwd {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--ok);
+}
+.wfwd svg {
+  width: 18px;
+  height: 18px;
+  color: var(--card);
+}
+.wadd {
+  width: 48px;
+  height: 46px;
+  margin: 0;
+  border-radius: 15px;
+}
+.wadd svg {
+  width: 26px;
+  height: 26px;
+}
+.wcount {
+  font-size: 15px;
+  white-space: nowrap;
+}
+.wday {
+  font-size: 13px;
+}
+.wc .wit,
+.wc .wmeal {
+  font-size: 18px;
+}
+.wc .wit small {
+  font-size: 15px;
+}
+.wc .wt {
+  width: 72px;
+  font-size: 17px;
+}
+.wnone,
+.wmore {
+  font-size: 16px;
+}
+a.wmore {
+  padding: 8px 0;
+}
+.wc .wbox {
+  width: 28px;
+  height: 28px;
+}
+.wempty {
+  font-size: 18px;
+}
+.wscn {
+  font-size: 19px;
+}
+.wscn svg {
+  width: 28px;
+  height: 28px;
+}
+.wc .wair {
+  min-height: 37px;
+  font-size: 17px;
+  gap: 10px;
+}
+.wtemp {
+  font-size: 20px;
+}
+.wsoll {
+  font-size: 16px;
+}
+.wchip {
+  font-size: 17px;
+}
+#wdate {
+  font-size: 21px;
+}
+.wp {
+  font-size: 17px;
+}
+.wp small {
+  font-size: 13px;
+}
+.wlt {
+  justify-content: space-between;
+  font-size: 15px;
+}
+.wlt span {
+  flex: 1;
+}
+.wc.h2 .wlts {
+  grid-template-columns: 1fr;
+}
+.wc.h2 .wlt {
+  font-size: 19px;
+  padding: 0 14px;
+}
+.wc.h2 .wlt span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.wc.h2 .wlt small {
+  font-size: 16px;
+}
+.wc.h2.w2 .wlts {
+  grid-template-columns: 1fr 1fr;
+}
+.wc.h2 .wbl {
+  font-size: 17px;
+  margin-top: 8px;
+}
+/* Kleine Kacheln: Text einzeilig, Person nur als Bild, ohne Feuchte (steht auf der Seite „Steuerung“) */
+.wc:not(.h2):not(.w2) .wwho {
+  font-size: 0;
+  gap: 0;
+}
+.wc .wwho .av {
+  width: 30px;
+  height: 30px;
+  font-size: 14px;
+}
+.wc:not(.h2):not(.w2) .whum {
+  display: none;
+}
+.wc:not(.h2):not(.w2) .wair {
+  grid-template-columns: 1fr auto auto;
+}
+.wc .wit .chk {
+  margin-right: -8px;
+}
+.wc .wmeal .mut {
+  font-size: 18px;
+}
+.wc:not(.h2) .wit .grow {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Seite „Steuerung“ am Wanddisplay */
+.wpage .strow {
+  min-height: 62px;
+  font-size: 18px;
+}
+.wpage .strow b small,
+.wpage .stv {
+  font-size: 15px;
+}
+.wpage .strow .ib {
+  width: 52px;
+  height: 52px;
+}
+.wpage .step b {
+  font-size: 24px;
+}
+.wpage .stsc .scb,
+.wpage .chip {
+  font-size: 17px;
+}
+@media (max-height: 730px) {
+  .wscn {
+    height: 54px;
   }
+}
+
+/* Licht-Kachel: Räume oben, darunter Titel zu Storen, Energie und Aktivität */
+.wc.h2:not(.w2) .wlts {
+  grid-template-columns: 1fr 1fr;
+}
+.wc.h2:not(.w2) .wlt {
+  padding: 0 11px;
+  font-size: 17px;
+}
+.wc.h2:not(.w2) .wlt span {
+  display: block;
+}
+.wc.h2:not(.w2) .wlt small {
+  font-size: 14px;
+}
+.wlinks {
+  display: grid;
+  gap: 7px;
+  margin: 12px -4px -2px;
+}
+.wlk {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.wlk .blb {
+  gap: 4px;
+}
+.wlk .blb .ib {
+  width: 40px;
+  height: 46px;
+  border-radius: 13px;
+  background: var(--okbg);
+}
+.wlk:has(.blb) .wfwd {
+  display: none;
+}
+.wc:not(.h2) .wlinks {
+  display: none;
+}
+/* Essen: auch zwei Personen an zwei Tagen passen in die kleine Kachel */
+.wc.es:not(.h2) .wmeal {
+  min-height: 35px;
+  padding: 1px 10px;
+  margin-top: 3px;
+}
+.wc.es:not(.h2) .wmeal .av {
+  width: 26px;
+  height: 26px;
+}
+.wc.es:not(.h2) .wmeal .grow {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wc.es:not(.h2) .wday {
+  margin: 3px 0 0;
+  line-height: 1.3;
+}
+
+/* Detailseiten: Reiter gross, zwei Spalten */
+.wpage .stab {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin: 4px 0 16px;
+}
+.stab button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  height: 58px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+  font-size: 18px;
+  font-weight: 700;
+}
+.stab svg {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  color: var(--ok);
+}
+.stab button[aria-pressed='true'] {
+  background: var(--g2);
+  border-color: var(--g2);
+  color: #fff;
+}
+.stab button[aria-pressed='true'] svg {
+  color: #fff;
+}
+@media (max-width: 1100px) {
+  .stab button {
+    font-size: 16px;
+    gap: 6px;
+  }
+}
+.stnone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 48px 24px;
+  text-align: center;
+  font-size: 19px;
+  color: var(--mut);
+}
+.stnone svg {
+  width: 40px;
+  height: 40px;
+  color: var(--ok);
+}
+.stall {
+  display: flex;
+  align-items: center;
+  font-size: 19px;
+}
+.stall .grow {
+  flex: 1;
+}
+.ste {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+.ste b {
+  display: block;
+  font-size: 32px;
+  font-weight: 800;
+}
+.wpage .bars {
+  height: 200px;
+}
+.wpage .log li {
+  font-size: 18px;
+}
+
+/* Licht-Kachel in jeder Grösse über die ganze Breite */
+.wc.st .wbd {
+  display: flex;
+}
+.wc.st .wlt small {
+  white-space: nowrap;
+}
+.wc.st.w2 .wlinks {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.wc.st.w2:not(.h2) .wlts {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.wc.st.w2:not(.h2) .wlinks {
+  display: grid;
+  margin-top: 8px;
+}
+.wlk .wgo h3 {
+  flex: 1;
+}
+.wc.st .wlinks {
+  margin: 10px 0 0;
+}
+.wc.st.h2:not(.w2) .wlt {
+  font-size: 16px;
+  padding: 0 9px;
+}
+
+/* Nicht erreichbare Räume: eine Zeile statt grauer Knöpfe */
+.wna {
+  margin-top: 8px;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--mut);
+}
+
+/* Nur eine Detailseite (?wand&seite=…): Reiter und Kopf kommen von Home Assistant */
+.wseite body {
+  padding: 0;
+}
+.wseite body > header,
+.wseite body > nav {
+  display: none;
+}
+.wseite main {
+  padding: 16px 20px 20px;
+}
+
+/* 24-Stunden-Verlauf; Farben in fester Reihenfolge je Raum */
+.stcl {
+  --c0: light-dark(#257de0, #338ced);
+  --c1: light-dark(#f47230, #e76624);
+  --c2: light-dark(#00b894, #00a888);
+  --c3: light-dark(#f2a600, #d28e05);
+  --c4: light-dark(#ee7fac, #e24d8b);
+}
+.stclh {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.stclh .day {
+  margin: 0;
+}
+.stclt {
+  flex: 1;
+  font-size: 16px;
+}
+.stclh .chips {
+  margin: 0;
+  padding: 0;
+}
+.stlg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  margin: 8px 0 12px;
+  font-size: 16px;
+}
+.stlg i {
+  display: inline-block;
+  width: 16px;
+  height: 4px;
+  margin-right: 7px;
+  border-radius: 2px;
+  vertical-align: middle;
+}
+.stgr {
+  display: flex;
+  gap: 10px;
+}
+.sty,
+.stxs {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  color: var(--mut);
+}
+.sty {
+  flex-direction: column;
+  width: 44px;
+  margin: -9px 0;
+  text-align: right;
+}
+.stxs {
+  margin: 8px 0 0 54px;
+}
+.stpl {
+  position: relative;
+  flex: 1;
+  height: 170px;
+  touch-action: pan-y;
+}
+.stpl svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.stpl path {
+  fill: none;
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.stpl .gr {
+  stroke: var(--line);
+  vector-effect: non-scaling-stroke;
+}
+.stx {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--mut);
+  pointer-events: none;
+}
+.stlg .c0 {
+  background: var(--c0);
+}
+.stpl .c0 {
+  stroke: var(--c0);
+}
+.stlg .c1 {
+  background: var(--c1);
+}
+.stpl .c1 {
+  stroke: var(--c1);
+}
+.stlg .c2 {
+  background: var(--c2);
+}
+.stpl .c2 {
+  stroke: var(--c2);
+}
+.stlg .c3 {
+  background: var(--c3);
+}
+.stpl .c3 {
+  stroke: var(--c3);
+}
+.stlg .c4 {
+  background: var(--c4);
+}
+.stpl .c4 {
+  stroke: var(--c4);
+}
+.wc.st .wlts {
+  grid-auto-rows: minmax(0, 92px);
+  align-content: start;
+}
+.wseite .stsc {
+  margin-bottom: 18px;
+}
+.wseite .stsc > .day {
+  margin-top: 0;
+}
+.wseite .stsc .scb {
+  gap: 8px;
+  padding-left: 10px;
+  padding-right: 8px;
+  font-size: 16px;
+  line-height: 1.2;
+}
+@media (max-width: 1100px) {
+  .wseite .stsc .scn {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.wc.st.h2 .wlts {
+  grid-auto-rows: minmax(0, 130px);
+}
+.wc.st.w2 .wlinks {
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+.wc.st:not(.h2):not(.w2) .wna {
+  display: none;
+}
+.wseite .strm .chip {
+  padding-left: 13px;
+  padding-right: 13px;
+}
+@media (max-width: 600px) {
+  .wseite main {
+    padding: 14px 12px 20px;
+  }
+  .wseite .stsc .scn {
+    grid-template-columns: 1fr 1fr;
+  }
+  .wseite .stclh {
+    flex-wrap: wrap;
+  }
+  .wseite .ste {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.stcl.load {
+  min-height: 316px;
 }

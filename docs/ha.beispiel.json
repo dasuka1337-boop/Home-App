@@ -1,0 +1,61 @@
+{
+  "devices": [
+    {
+      "id": "wohnzimmer",
+      "type": "light",
+      "room": "Wohnzimmer",
+      "name": "Wohnzimmer",
+      "entity": "light.beispiel_wohnzimmer",
+      "of": [
+        "light.beispiel_stehlampe"
+      ]
+    },
+    {
+      "id": "stehlampe",
+      "type": "light",
+      "room": "Wohnzimmer",
+      "name": "Stehlampe",
+      "entity": "light.beispiel_stehlampe",
+      "sub": true
+    },
+    {
+      "id": "heizung",
+      "type": "heat",
+      "room": "Wohnzimmer",
+      "name": "Thermostat",
+      "entity": "climate.beispiel_wohnzimmer"
+    },
+    {
+      "id": "store",
+      "type": "blind",
+      "room": "Wohnzimmer",
+      "name": "Fenster",
+      "entity": "cover.beispiel_store"
+    }
+  ],
+  "air": [
+    {
+      "room": "Wohnzimmer",
+      "entity": "climate.beispiel_wohnzimmer"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "film",
+      "name": "Film",
+      "icon": "film",
+      "entity": "script.beispiel_film"
+    },
+    {
+      "id": "lesen",
+      "name": "Lesen",
+      "icon": "idea",
+      "room": "Wohnzimmer",
+      "entity": "scene.beispiel_lesen"
+    }
+  ],
+  "notes": {
+    "blind": "",
+    "heat": ""
+  }
+}

@@ -208,42 +208,7 @@ ${dn.length ? `<button class="btn w" data-a="clear">${ic('chk')}Erledigte lösch
   },
   { id: 'essen', title: 'Essen', icon: 'meal', add: 'recipe', render: () => essen() },
   { id: 'zwei', title: 'Wir zwei', icon: 'heart', add: 'bucket', render: () => zwei() },
-  {
-    id: 'steuerung',
-    title: 'Steuerung',
-    icon: 'rc',
-    render() {
-      const rooms = [...new Set(S.devices.map(d => d.room))];
-      const one = d => {
-        const n = esc(d.name);
-        if (d.type === 'light')
-          return `<div class="it dv" style="flex-wrap:wrap"><span class="row grow">${ic('bulb')}<b>${n}</b></span><span class="mut"><span class="rv">${d.on ? d.val : 0}</span> %</span>${sw(d.on, 'dev', d.id, d.name)}<input type="range" min="0" max="100" step="5" value="${d.on ? d.val : 0}" data-r="dim" data-id="${d.id}" aria-label="${n} Helligkeit" style="flex-basis:100%;--f:${(d.on ? d.val : 0) / 100}"></div>`;
-        if (d.type === 'heat')
-          return `<div class="it dv"><span class="row grow">${ic('therm')}<span><b>${n}</b><div class="mut">Aktuell ${nums(d.cur)} °C</div></span></span><span class="step"><button class="ib" data-a="temp" data-id="${d.id}" data-v="-0.5" aria-label="Kälter">${ic('minus')}</button><b>${nums(d.target.toFixed(1))}°</b><button class="ib" data-a="temp" data-id="${d.id}" data-v="0.5" aria-label="Wärmer">${ic('plus')}</button></span></div>`;
-        if (d.type === 'blind')
-          return `<div class="it dv" style="flex-wrap:wrap"><span class="row grow">${ic('blind')}<b>${n}</b></span><span class="mut"><span class="rv">${d.pos}</span> % offen</span><input type="range" min="0" max="100" step="5" value="${d.pos}" data-r="pos" data-id="${d.id}" aria-label="${n} Position" style="flex-basis:100%;--f:${d.pos / 100}"></div>`;
-        return '';
-      };
-      return (
-        (((window.HOME_CONFIG || {}).mode || 'mock') === 'mock'
-          ? `<div class="ban">${ic('info')}<span>Demo – noch nicht mit der echten Steuerung verbunden</span></div>`
-          : '') +
-        (SCN.length
-          ? `<div class="day">Lichtszenen</div><section class="card"><div class="scn">${SCN.map(x => `<button class="scb" data-a="scene" data-id="${esc(x.id)}">${ic(P[x.icon] ? x.icon : 'bulb')}<span>${esc(x.name)}</span></button>`).join('')}</div></section>`
-          : '') +
-        rooms
-          .map(
-            r =>
-              `<div class="day">${esc(r)}</div><section class="card">${S.devices
-                .filter(d => d.room === r)
-                .map(one)
-                .join('')}</section>`,
-          )
-          .join('') +
-        `<div class="day">Aktivität</div><section class="card"><ul class="log">${S.log.map(l => `<li><time>${esc(l.t)}</time><span>${esc(l.m)}${l.by ? ` <em class="mut">· ${esc(l.by)}</em>` : ''}</span></li>`).join('') || '<li>Noch nichts</li>'}</ul></section>`
-      );
-    },
-  },
+  { id: 'steuerung', title: 'Steuerung', icon: 'rc', render: () => steuerung() },
 ];
 /* ---- Startseite: Kachel-Menü ---- */
 const TILE = {

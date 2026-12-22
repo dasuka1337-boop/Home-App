@@ -160,22 +160,52 @@ const save = () => {
 /* ---- Smart-Home-Adapter ---- */
 /* Alle Geraeteaktionen laufen ueber homeApi (js/home-api.js). Modus/URL in js/config.js. */
 const homeApi = createHomeApi(window.HOME_CONFIG || {});
+if (homeApi.live) {
+  const own = localStorage.getItem('forestHome.live'); // beim ersten Mal das Demo-Protokoll verwerfen
+  if (!own) S.log = [];
+  try {
+    localStorage.setItem('forestHome.live', '1');
+  } catch (e) {}
+  S.devices = homeApi.devices();
+  homeApi.onChange(() => {
+    const was = JSON.stringify(S.devices);
+    S.devices = homeApi.devices();
+    if (document.readyState === 'loading') return; // übrige Skripte fehlen noch, der Start zeichnet selbst
+    loadSens();
+    if (was === JSON.stringify(S.devices)) return;
+    if (WAND && cur === 'uebersicht') render(); // ersetzt nur die Licht-Kachel, stört keinen Tipp
+    else if (cur === 'uebersicht' || cur === 'steuerung') softRender();
+  });
+}
 const act = async (id, a, v) => {
   const d = S.devices.find(x => x.id === id);
   if (!d) return;
   let r;
   try {
-    r = await homeApi.send(d, a, v);
+    const p = homeApi.send(d, a, v);
+    if (homeApi.live) S.devices = homeApi.devices(); // Vorschau, der Aufrufer zeichnet gleich
+    r = await p;
   } catch (e) {
     r = { ok: false, msg: 'Steuerung nicht erreichbar' };
   }
+  if (r && r.skip) return; // von einem späteren Tipp überholt
   if (!r || !r.ok) {
     toast((r && r.msg) || 'Aktion fehlgeschlagen');
+    if (homeApi.live) {
+      S.devices = homeApi.devices();
+      render();
+    }
     return;
   }
   Object.assign(d, r.patch);
-  S.log.unshift({ t: hm(), m: r.msg, by: who() });
+  S.log.unshift({ t: hm(), m: r.msg, by: who(), d: today() });
   S.log = S.log.slice(0, 12);
+  if (homeApi.live) {
+    // nichts davon wird geteilt: nur auf dem Gerät merken, ohne Abgleich und ohne ganze Seite neu zu zeichnen
+    setTimeout(store, 1500);
+    if (cur === 'steuerung') softRender();
+    return;
+  }
   save();
   render();
 };
@@ -234,6 +264,8 @@ const del = (fn, msg) => {
 const nums = a => String(a).replace('.', ',');
 const sw = (on, a, id, label) =>
   `<button class="sw" role="switch" aria-checked="${on}" aria-label="${esc(label)}" data-a="${a}" data-id="${id}"></button>`;
+// Schalter eines Geräts; ohne bekannten Zustand kein Schalter
+const dsw = d => (d.na ? '<span class="mut">nicht erreichbar</span>' : sw(d.on, 'dev', d.id, d.name));
 const chk = (on, a, id, label) =>
   `<button class="chk" role="checkbox" aria-checked="${on}" aria-label="${esc(label)}" data-a="${a}" data-id="${id}"><i>${ic('chk')}</i></button>`;
 const delb = (a, id, l) =>

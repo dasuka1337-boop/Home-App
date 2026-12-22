@@ -476,7 +476,8 @@ const render = () => {
     (home
       ? `<p class="foot">${window.HomeSync && HomeSync.configured() ? 'Gemeinsame Daten – synchronisiert' : 'Beispieldaten – alles wird lokal auf diesem Gerät gespeichert'} · Version ${esc(window.APP_VERSION || '?')}</p>`
       : '');
-  $('#nav').innerHTML = TABS.map(id => {
+  // stehen die Details oben als Reiter im HA-Dashboard, braucht es „Steuerung“ hier nicht noch einmal
+  $('#nav').innerHTML = TABS.filter(id => !(WAND && id === 'steuerung' && homeApi.hasView && homeApi.hasView('licht'))).map(id => {
     const x = modules.find(y => y.id === id);
     return `<a href="#${id}"${cur === id || (id === 'uebersicht' && MORE.includes(cur)) ? ' aria-current="page"' : ''}>${ic(x.icon)}${x.title}</a>`;
   }).join('');

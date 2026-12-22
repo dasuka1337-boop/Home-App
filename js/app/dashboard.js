@@ -95,8 +95,8 @@ const WIDGETS = [
         'Lichtszenen',
         'steuerung',
         'Steuerung',
-        SCN.length
-          ? `<div class="scn">${SCN.map(x => `<button class="scb" data-a="scene" data-id="${esc(x.id)}">${ic(P[x.icon] ? x.icon : 'bulb')}<span>${esc(x.name)}</span></button>`).join('')}</div>`
+        scHome().length
+          ? `<div class="scn">${scHome().map(x => `<button class="scb" data-a="scene" data-id="${esc(x.id)}">${ic(P[x.icon] ? x.icon : 'bulb')}<span>${esc(x.name)}</span></button>`).join('')}</div>`
           : empty('Keine Szenen'),
       ),
   },
@@ -105,7 +105,7 @@ const WIDGETS = [
     t: 'Stromverbrauch',
     r: () => {
       const p = SENS && SENS.power;
-      if (!p) return card('Stromverbrauch', '', '', empty('Lade …'));
+      if (!p) return card('Stromverbrauch', '', '', empty(SENS ? 'Kein Stromzähler verbunden' : 'Lade …'));
       const mx = Math.max(...p.hours, 0.01);
       return card(
         'Stromverbrauch',
@@ -127,8 +127,8 @@ const WIDGETS = [
         '',
         a
           .map(x => {
-            const c = co2c(x.co2);
-            return `<div class="it"><div class="grow"><b>${esc(x.room)}</b><div class="mut">${nums(x.temp.toFixed(1))} °C · ${x.hum} % Feuchte</div></div><span class="mut">${x.co2} ppm</span><span class="badge ${c[1]}">${c[0]}</span></div>`;
+            const c = x.co2 == null ? null : co2c(x.co2);
+            return `<div class="it"><div class="grow"><b>${esc(x.room)}</b><div class="mut">${nums(x.temp.toFixed(1))} °C${x.hum == null ? '' : ` · ${x.hum} % Feuchte`}</div></div>${c ? `<span class="mut">${x.co2} ppm</span><span class="badge ${c[1]}">${c[0]}</span>` : ''}</div>`;
           })
           .join(''),
       );
@@ -187,7 +187,7 @@ const WIDGETS = [
           .slice(0, 3)
           .map(d => {
             const on = d.on;
-            return `<div class="it"><span class="grow">${esc(d.name)} <span class="mut">· ${esc(d.room)}</span></span><span class="mut">${on ? 'an' : 'aus'}</span>${sw(on, 'dev', d.id, d.name)}</div>`;
+            return `<div class="it"><span class="grow">${esc(d.name)} <span class="mut">· ${esc(d.room)}</span></span>${d.na ? '' : `<span class="mut">${on ? 'an' : 'aus'}</span>`}${dsw(d)}</div>`;
           })
           .join(''),
       ),
@@ -248,7 +248,7 @@ const loadSens = () =>
       if (r) {
         const ch = JSON.stringify(r) !== JSON.stringify(SENS);
         SENS = r;
-        if (ch && cur === 'uebersicht' && $('#sh').hidden) softRender();
+        if (ch && (cur === 'uebersicht' || (cur === 'steuerung' && (WAND || SEITE))) && $('#sh').hidden) softRender();
       }
     })
     .catch(() => {});
